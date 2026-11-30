@@ -1,0 +1,24 @@
+# Offene Fragen
+
+1. **Pilotdomäne:** siehe `use-cases.md`.
+2. **Ontologie:** eigene, bestehende (z. B. Wikidata, Fachontologien) oder
+   gemischt? Wer pflegt sie, und wie wird mit Begriffsänderungen umgegangen,
+   ohne den Graphen zu zerreißen?
+3. **Ableitungslogik:** Welche Ableiter sind Regeln, Berechnungen, Modelle?
+   Wie entscheidet ein Ableiter bei widersprüchlichen Daten: gar nicht
+   (`contested`), gewichtet nach Unsicherheit oder nach Qualität der Linie?
+4. **Aufnahme unstrukturierter Quellen:** Nur strukturierte Rohdaten oder auch
+   automatische Zerlegung von Texten (Autoformalisierung)? Das zweite ist
+   deutlich schwieriger und die größte Verlustquelle.
+5. **Granularität von Aussagen:** Wann sind zwei Bedingungen gleich genug, um
+   dieselbe Aussage zu sein? Aktuell exakter JSON-Vergleich, das ist zu streng.
+6. **Kosten der Invalidierung:** Ab welcher Graphgröße reicht die rekursive CTE
+   nicht mehr? Messen, bevor eine Datalog-Engine eingeführt wird.
+7. **Konfidenz-Kalibrierung:** Gegen welche Prüfdaten werden Modell-Ableiter
+   kalibriert?
+8. **Latenter Index:** Welches Embedding-Modell, und lohnt Stufe 2 gegenüber
+   typisierten Abfragen überhaupt? Erst nach Messung entscheiden.
+9. **Konsolidierung in Gewichte:** Bewusst außen vor. Falls später: nur aus
+   Aussagen mit ausreichender unabhängiger Evidenz, nie aus `user`-Scopes.
+10. **Löschung:** Granularität der Datenschlüssel bei Episoden mit mehreren
+    Personen.
