@@ -74,6 +74,17 @@ reported as not shown, not as absent.
 4. Results in `testbed/results/ablation-<model>.csv` and the journal; raw
    answers in `$LM_DATA_DIR/ablation/` (not in the repo).
 
+## Pilot change (2026-12-01)
+Pilot v1 (30 items) showed a measurement problem in the ranking items, not
+in the arms: the model applied its own notion of "European capital"
+(excluding Ankara, Astana, Tbilisi, which are in the testbed set) and added
+outside knowledge where the excerpt was incomplete (e.g. Moscow 2016).
+Changes, as allowed by the procedure: the system prompt says the excerpt is
+the only source of facts; ranking questions define the set of capitals and
+ask to rank by the figures in the excerpt. Pilot v1 answers are discarded
+(kept outside the repo as `pilot-v1-*`); pilot v2 (same 30 items, 210
+calls, no errors, no unparsable answers) counts towards the main run.
+
 ## Consequences
 + Directly tests the claim PACMI could not: effect of the cascade when the
   changed basis is absent from the context, and whether a model catches an

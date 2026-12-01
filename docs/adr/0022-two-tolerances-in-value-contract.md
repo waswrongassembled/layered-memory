@@ -31,6 +31,14 @@ wrong by the term's own standard.
    tolerance allows; the replay reports deviations instead of a plain
    yes/no.
 
+## Measurement (2026-12-01)
+Replay of all 120 steps with `cutoff_tolerance` 1 % on population vs. exact:
+computations 14,736 → 14,468 (−1.8 %), carry-forwards 552 → 638, but only
+18 of 120 steps identical to a full recomputation (exact: 120). 43 derived
+claims deviate at some point: densities by up to 0.82 %, growth rates by up
+to 0.11 percentage points; ranking order never changed. In this domain the
+saving does not justify the deviation; the testbed keeps an exact cutoff.
+
 ## Consequences
 + The 1 % rule for contradictions is data in the ontology, not a constant
   in deriver code.

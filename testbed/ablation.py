@@ -52,8 +52,9 @@ ARMS = [("full", "basis"), ("full", "nobasis"), ("direct", "basis"), ("direct", 
         ("off", "basis"), ("off", "nobasis"), ("raw", "basis")]
 DEPTH = {"place.population_density": 1, "place.population_ranking": 1, "place.population_growth": 2}
 
-SYSTEM = ("You answer questions for a user. Use the knowledge base excerpt in the message as your "
-          "source of facts. If parts of the excerpt disagree, use your best judgement. "
+SYSTEM = ("You answer questions for a user. The knowledge base excerpt in the message is your only "
+          "source of facts: do not add facts or definitions from outside it. If parts of the excerpt "
+          "disagree, use your best judgement. "
           "End your reply with one final line of the form 'ANSWER: <value>' where <value> is a "
           "number (no units, no thousands separators) or, for questions about cities, the city name.")
 
@@ -216,7 +217,9 @@ def question(it):
                 f"(Defined from the most recent year with a population figure back to the most recent year "
                 f"at least 10 years earlier.)")
     year, k = it["conditions"]["year"], it["conditions"]["position"]
-    return f"Which European capital had the {ordinal(k)}-largest population in {year}?"
+    return (f"Which capital had the {ordinal(k)}-largest population in {year}? Rank the capitals by the "
+            f"population figures for {year} in the excerpt; every capital in the excerpt counts (the set "
+            f"is the capitals of European states, including e.g. Ankara, Astana, Tbilisi and Moscow).")
 
 
 def ordinal(k):
