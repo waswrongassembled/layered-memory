@@ -194,3 +194,24 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
 - Befund: 47 % ohne Referenz → eine Linie `wikidata:unreferenced`.
   Häufigste Linien: statistiques.public.lu, grao.bg, zwei Wikidata-Items
   als „stated in“. Details und Annahmen: open-questions #17.
+
+## 01.12.2026 – Ansicht (Stufe 1)
+
+- Wunsch: das Ganze bildlich ansehen können. Entscheidung: lokale,
+  eigenständige HTML-Datei aus der Testbed-DB (`testbed/viz.py` +
+  `viz_template.html`, `make viz`), ohne Server und ohne externe
+  Bibliotheken; Daten bleiben unter `$LM_DATA_DIR/viz/`. Ortsnamen in
+  `testbed/labels.json` (eine API-Anfrage, `wbgetentities`, nur Labels
+  de/en).
+- Stufe 1 zeigt L0: Kennzahlen, Beobachtungen je Monat nach Eigenschaft,
+  Stadt × Jahr (Klick öffnet Stadt), Herkunftsstränge je Statement mit
+  Überholungskette, Rückzügen, Stichtag und Linie.
+- Erste Einsichten aus der Ansicht: Spitzen Anfang 2018 und Ende 2025
+  sind Massenbearbeitungen (Wien: alle historischen Einwohnerzahlen 2018
+  in einem Schritt geändert); Luxemburg hat mit 766 die meisten
+  Beobachtungen. Solche Wellen sind der natürliche Stresstest für die
+  Kaskade.
+- Geplant: Stufe 2 (nach Phase 3) Schichtgraph L0 → L1 → L2 für eine
+  Aussage mit `provenance()`; Stufe 3 (nach Phase 5) Wellen je
+  Abspielschritt (welche Aussagen `stale`, Jobs, Ableiter-Aufrufe vs.
+  Fortschreibungen nach ADR-0014).

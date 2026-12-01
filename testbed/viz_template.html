@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testbed-Ansicht</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e2e2de;
+  --text-primary: #191919; --text-secondary: #666666; --grid: #ececea;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac;
+  --muted: #b5b5b0;
+  --seq-0: #f1f6fd; --seq-1: #cce3fd; --seq-2: #9dc8f7; --seq-3: #6aabf1;
+  --seq-4: #338ced; --seq-5: #2370cd; --seq-6: #1757ac; --seq-7: #0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-0: #121212; --surface-1: #191919; --border: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #262626;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b;
+    --muted: #5a5a5a;
+    --seq-0: #1d2633; --seq-1: #0e3d7e; --seq-2: #0f4a96; --seq-3: #1757ac;
+    --seq-4: #2370cd; --seq-5: #338ced; --seq-6: #6aabf1; --seq-7: #b6d5f8;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-0: #121212; --surface-1: #191919; --border: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #262626;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b;
+  --muted: #5a5a5a;
+  --seq-0: #1d2633; --seq-1: #0e3d7e; --seq-2: #0f4a96; --seq-3: #1757ac;
+  --seq-4: #2370cd; --seq-5: #338ced; --seq-6: #6aabf1; --seq-7: #b6d5f8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+p.lead, .note { color: var(--text-secondary); margin: 0 0 16px; }
+section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+  padding: 16px; margin-top: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .n { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile .d { color: var(--text-secondary); font-size: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 8px 0 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+  margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.legend .ring::before { background: transparent; border: 2px solid var(--c); border-radius: 50%; width: 8px; height: 8px; }
+.legend .cross::before { content: "×"; background: none; width: auto; height: auto; color: var(--c);
+  font-weight: 700; font-size: 14px; line-height: 10px; }
+select, button { font: inherit; color: var(--text-primary); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+button[aria-pressed="true"] { border-color: var(--s1); }
+.scroll { overflow-x: auto; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+svg .lbl { fill: var(--text-primary); }
+.axis line, .grid line { stroke: var(--grid); }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 320px; display: none; z-index: 10; }
+#tip b { font-weight: 600; }
+#tip .k { color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+.hm-cell { cursor: pointer; }
+.hm-cell:hover, .hm-cell.sel { stroke: var(--text-primary); stroke-width: 1.5; }
+details summary { cursor: pointer; color: var(--text-secondary); margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>layered-memory – Testbed Wikidata</h1>
+  <p class="lead">Stufe 1: L0 (Beobachtungen). Jede Wikidata-Änderung an Einwohnerzahl, Fläche, Staat,
+    Regierungschef oder Höhe der 49 europäischen Hauptstädte ist eine Beobachtung.
+    Korrekturen überholen ihre Vorgängerin, Entfernungen werden zu Rückzügen.</p>
+  <div class="tiles" id="tiles"></div>
+
+  <section>
+    <h2>Beobachtungen je Monat</h2>
+    <p class="note">Gestapelt nach Eigenschaft. Ausgangszustand (Okt./Nov. 2016) ausgeblendet, weil er
+      alle Werte vor Fensterbeginn auf einmal enthält.</p>
+    <div class="row"><div class="legend" id="lg-month"></div>
+      <label><input type="checkbox" id="show-base"> Ausgangszustand zeigen</label></div>
+    <div class="scroll"><svg id="months" height="240"></svg></div>
+    <details><summary>Als Tabelle (je Jahr)</summary><div class="scroll" id="tbl-year"></div></details>
+  </section>
+
+  <section>
+    <h2>Stadt × Jahr</h2>
+    <p class="note">Anzahl Beobachtungen. Zelle anklicken öffnet die Herkunftsstränge der Stadt.</p>
+    <div class="row"><label>Eigenschaft <select id="hm-prop"></select></label>
+      <label>Sortierung <select id="hm-sort"><option value="n">nach Anzahl</option>
+        <option value="a">alphabetisch</option></select></label></div>
+    <div class="scroll"><svg id="heat"></svg></div>
+  </section>
+
+  <section id="detail">
+    <h2 id="d-title">Herkunftsstränge</h2>
+    <p class="note">Eine Zeile je Wikidata-Statement. Punkte sind Beobachtungen zum Revisionszeitpunkt,
+      Linien verbinden eine Beobachtung mit der, die sie überholt. Rechts der zuletzt gültige Wert,
+      der Stichtag (P585) und die Herkunftslinie.</p>
+    <div class="row">
+      <label>Stadt <select id="d-city"></select></label>
+      <label>Eigenschaft <select id="d-prop"></select></label>
+      <label><input type="checkbox" id="d-onlycur"> nur Statements mit aktuellem Wert</label>
+    </div>
+    <div class="legend" id="lg-detail"></div>
+    <div class="scroll"><svg id="lanes"></svg></div>
+  </section>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const DATA = /*__DATA__*/null;
+const LABELS = DATA.labels || {};
+const PROPS = [
+  ["population", "Einwohnerzahl", "--s1"], ["country", "Staat", "--s2"],
+  ["head_of_government", "Regierungschef", "--s3"], ["area", "Fläche", "--s4"],
+  ["elevation", "Höhe", "--s5"]];
+const PNAME = Object.fromEntries(PROPS.map(p => [p[0], p[1]]));
+const obs = DATA.observations;
+const byId = new Map(obs.map(o => [o.id, o]));
+const supBy = new Map(); obs.forEach(o => { if (o.sup) supBy.set(o.sup, o); });
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };
+const fmt = n => n.toLocaleString("de-AT");
+const name = q => LABELS[q] || q;
+const tip = document.getElementById("tip");
+function showTip(ev, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  const y = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+const hideTip = () => tip.style.display = "none";
+const dateDE = s => s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4);
+
+// --- Kacheln -------------------------------------------------------------
+(function tiles() {
+  const src = obs.filter(o => o.k === "s");
+  const cur = src.filter(o => o.cur).length;
+  const lin = new Set(obs.map(o => o.l)).size;
+  const unref = obs.filter(o => o.l === "wikidata:unreferenced").length;
+  const t = [[fmt(obs.length), "Beobachtungen"], [fmt(obs.filter(o => o.k === "r").length), "davon Rückzüge"],
+    [fmt(cur), "aktuell gültige Werte"], [fmt(lin), "Herkunftslinien"],
+    [Math.round(100 * unref / obs.length) + " %", "ohne Referenz (eine Linie)"],
+    [String(new Set(obs.map(o => o.e)).size), "Städte"]];
+  document.getElementById("tiles").innerHTML =
+    t.map(([n, d]) => `<div class="tile"><div class="n">${n}</div><div class="d">${d}</div></div>`).join("");
+})();
+
+function legend(id, items) {
+  document.getElementById(id).innerHTML = items.map(([label, c, cls]) =>
+    `<span class="${cls || ""}" style="--c:var(${c})">${label}</span>`).join("");
+}
+
+// --- Monatsbalken --------------------------------------------------------
+function drawMonths() {
+  const showBase = document.getElementById("show-base").checked;
+  const months = []; for (let y = 2016; y <= 2026; y++) for (let m = 1; m <= 12; m++) {
+    const k = `${y}-${String(m).padStart(2, "0")}`; if (k >= "2016-10" && k <= "2026-11") months.push(k); }
+  const cnt = new Map(months.map(k => [k, Object.fromEntries(PROPS.map(p => [p[0], 0]))]));
+  obs.forEach(o => { if (o.b && !showBase) return; const k = o.at.slice(0, 7); if (cnt.has(k)) cnt.get(k)[o.t]++; });
+  const svg = document.getElementById("months"); svg.innerHTML = "";
+  const W = Math.max(900, svg.parentElement.clientWidth), H = 240, L = 40, B = 22, T = 8;
+  svg.setAttribute("width", W);
+  const bw = (W - L - 8) / months.length;
+  const max = Math.max(...months.map(k => Object.values(cnt.get(k)).reduce((a, b) => a + b, 0)));
+  const y = v => H - B - v / max * (H - B - T);
+  const g = el("g", { class: "grid" }, svg);
+  const step = max > 400 ? 200 : max > 150 ? 50 : max > 60 ? 20 : 10;
+  for (let v = 0; v <= max; v += step) { el("line", { x1: L, x2: W - 8, y1: y(v), y2: y(v) }, g);
+    el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = fmt(v); }
+  months.forEach((k, i) => {
+    const x = L + i * bw; let acc = 0;
+    if (k.endsWith("-01")) el("text", { x: x + 1, y: H - 6 }, svg).textContent = k.slice(0, 4);
+    PROPS.forEach(([p, , c]) => { const v = cnt.get(k)[p]; if (!v) return;
+      const y0 = y(acc), y1 = y(acc + v); acc += v;
+      el("rect", { x: x + 1, y: y1, width: Math.max(1, bw - 2), height: Math.max(0.5, y0 - y1 - (acc > v ? 1 : 0)),
+        fill: `var(${c})` }, svg); });
+    const hit = el("rect", { x, y: T, width: bw, height: H - B - T, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", ev => { const c = cnt.get(k);
+      showTip(ev, `<b>${k.slice(5)}/${k.slice(0, 4)}</b><br>` + PROPS.map(([p, n]) =>
+        `<span class="k">${n}:</span> ${fmt(c[p])}`).join("<br>") +
+        `<br><b>Summe ${fmt(Object.values(c).reduce((a, b) => a + b, 0))}</b>`); });
+    hit.addEventListener("mouseleave", hideTip);
+  });
+  // Tabelle je Jahr
+  const years = [...new Set(months.map(k => k.slice(0, 4)))];
+  const rows = years.map(yv => [yv, ...PROPS.map(([p]) => months.filter(k => k.startsWith(yv))
+    .reduce((a, k) => a + cnt.get(k)[p], 0))]);
+  document.getElementById("tbl-year").innerHTML = `<table><tr><th>Jahr</th>${PROPS.map(p => `<th>${p[1]}</th>`).join("")}</tr>` +
+    rows.map(r => `<tr>${r.map((v, i) => `<td>${i ? fmt(v) : v}</td>`).join("")}</tr>`).join("") + "</table>";
+}
+
+// --- Heatmap -------------------------------------------------------------
+function drawHeat() {
+  const prop = document.getElementById("hm-prop").value, sort = document.getElementById("hm-sort").value;
+  const years = []; for (let y = 2016; y <= 2026; y++) years.push(String(y));
+  const cities = [...new Set(obs.map(o => o.e))];
+  const cnt = new Map(cities.map(c => [c, Object.fromEntries(years.map(y => [y, 0]))]));
+  obs.forEach(o => { if (prop !== "all" && o.t !== prop) return; cnt.get(o.e)[o.at.slice(0, 4)]++; });
+  const tot = c => Object.values(cnt.get(c)).reduce((a, b) => a + b, 0);
+  cities.sort(sort === "n" ? (a, b) => tot(b) - tot(a) : (a, b) => name(a).localeCompare(name(b), "de"));
+  const svg = document.getElementById("heat"); svg.innerHTML = "";
+  const L = 130, cw = 46, ch = 16, T = 18;
+  svg.setAttribute("width", L + years.length * cw + 60); svg.setAttribute("height", T + cities.length * ch + 4);
+  years.forEach((y, j) => el("text", { x: L + j * cw + cw / 2, y: 12, "text-anchor": "middle" }, svg).textContent = y);
+  el("text", { x: L + years.length * cw + 8, y: 12 }, svg).textContent = "Summe";
+  const max = Math.max(1, ...cities.flatMap(c => years.map(y => cnt.get(c)[y])));
+  const bucket = v => v === 0 ? "--seq-0" : `--seq-${Math.min(7, 1 + Math.floor(6.999 * Math.log(v) / Math.log(max + 1)))}`;
+  cities.forEach((c, i) => {
+    const yy = T + i * ch;
+    el("text", { x: L - 8, y: yy + 12, "text-anchor": "end", class: "lbl" }, svg).textContent = name(c);
+    years.forEach((y, j) => { const v = cnt.get(c)[y];
+      const r = el("rect", { x: L + j * cw + 1, y: yy + 1, width: cw - 2, height: ch - 2, rx: 2,
+        fill: `var(${bucket(v)})`, class: "hm-cell" }, svg);
+      r.addEventListener("mousemove", ev => showTip(ev, `<b>${name(c)}</b> ${y}<br>${fmt(v)} Beobachtungen` +
+        (prop === "all" ? "" : ` (${PNAME[prop]})`)));
+      r.addEventListener("mouseleave", hideTip);
+      r.addEventListener("click", () => { selectCity(c, prop === "all" ? null : prop); });
+    });
+    el("text", { x: L + years.length * cw + 8, y: yy + 12 }, svg).textContent = fmt(tot(c));
+  });
+}
+
+// --- Herkunftsstränge ----------------------------------------------------
+function chainHead(o) { // erste Beobachtung des Strangs
+  while (o.sup && byId.has(o.sup)) o = byId.get(o.sup); return o; }
+function drawLanes() {
+  const city = document.getElementById("d-city").value, prop = document.getElementById("d-prop").value;
+  const onlyCur = document.getElementById("d-onlycur").checked;
+  document.getElementById("d-title").textContent = `Herkunftsstränge – ${name(city)}, ${PNAME[prop]}`;
+  const sel = obs.filter(o => o.e === city && o.t === prop);
+  const lanes = new Map(); // nach Statement
+  sel.forEach(o => { if (!lanes.has(o.sid)) lanes.set(o.sid, []); lanes.get(o.sid).push(o); });
+  let list = [...lanes.values()].map(l => { const last = l[l.length - 1];
+    const lastSrc = [...l].reverse().find(o => o.k === "s");
+    return { l, last, lastSrc, cur: l.some(o => o.cur && o.k === "s"),
+      key: (lastSrc && lastSrc.pit) || "", first: l[0].at }; });
+  if (onlyCur) list = list.filter(x => x.cur);
+  list.sort((a, b) => (b.key || "").localeCompare(a.key || "") || a.first.localeCompare(b.first));
+  const svg = document.getElementById("lanes"); svg.innerHTML = "";
+  const W = Math.max(900, svg.parentElement.clientWidth), L = 8, R = 300, T = 22, lh = 18;
+  const H = T + Math.max(1, list.length) * lh + 8;
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  const t0 = Date.parse("2016-10-01"), t1 = Date.parse("2026-12-01");
+  const x = s => L + (Date.parse(s) - t0) / (t1 - t0) * (W - L - R);
+  const g = el("g", { class: "grid" }, svg);
+  for (let y = 2017; y <= 2026; y++) { const xx = x(`${y}-01-01`);
+    el("line", { x1: xx, x2: xx, y1: T - 4, y2: H - 4 }, g);
+    el("text", { x: xx + 2, y: 12 }, svg).textContent = y; }
+  el("text", { x: W - R + 12, y: 12 }, svg).textContent = "letzter Wert · Stichtag · Linie";
+  if (!list.length) { el("text", { x: L, y: T + 14 }, svg).textContent = "keine Beobachtungen"; return; }
+  list.forEach((s, i) => {
+    const yy = T + i * lh + lh / 2;
+    s.l.forEach(o => { if (o.sup && byId.has(o.sup)) { const p = byId.get(o.sup);
+      el("line", { x1: x(p.at), x2: x(o.at), y1: yy, y2: yy, stroke: "var(--muted)", "stroke-width": 2 }, svg); } });
+    s.l.forEach(o => {
+      let m;
+      if (o.k === "r") { const d = 4, xx = x(o.at);
+        m = el("path", { d: `M${xx - d} ${yy - d}L${xx + d} ${yy + d}M${xx - d} ${yy + d}L${xx + d} ${yy - d}`,
+          stroke: "var(--s2)", "stroke-width": 2, "stroke-linecap": "round" }, svg);
+      } else if (o.cur) {
+        m = el("circle", { cx: x(o.at), cy: yy, r: 4.5, fill: "var(--s1)", stroke: "var(--surface-1)", "stroke-width": 2 }, svg);
+      } else {
+        m = el("circle", { cx: x(o.at), cy: yy, r: 3.5, fill: "var(--surface-1)", stroke: "var(--s1)", "stroke-width": 1.5 }, svg);
+      }
+      const hit = el("circle", { cx: x(o.at), cy: yy, r: 8, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", ev => showTip(ev,
+        `<b>${o.k === "r" ? "Rückzug" : o.cur ? "aktuell" : "überholt"}</b> · ${dateDE(o.at)}${o.b ? " (Ausgangszustand)" : ""}<br>` +
+        (o.k === "s" ? `<span class="k">Wert:</span> ${o.v === null ? "–" : (prop === "country" || prop === "head_of_government") ? name(o.v) + " (" + o.v + ")" : o.v}<br>` : "") +
+        `<span class="k">Stichtag:</span> ${o.pit || "–"}<br><span class="k">Rang:</span> ${o.rank}<br>` +
+        `<span class="k">Linie:</span> ${o.l}<br><span class="k">Revision:</span> ${o.rev}<br>` +
+        `<span class="k">Statement:</span> ${o.sid.split("$")[1].slice(0, 8)}…`));
+      hit.addEventListener("mouseleave", hideTip);
+    });
+    const ls = s.lastSrc;
+    const val = !ls ? "–" : (prop === "country" || prop === "head_of_government") ? name(ls.v) : (ls.v || "–");
+    const txt = el("text", { x: W - R + 12, y: yy + 4, class: s.cur ? "lbl" : "" }, svg);
+    txt.textContent = `${val}${s.cur ? "" : " (weg)"} · ${(ls && ls.pit) || "–"} · ${(ls || s.last).l}`;
+  });
+}
+function selectCity(c, prop) {
+  document.getElementById("d-city").value = c;
+  if (prop) document.getElementById("d-prop").value = prop;
+  drawLanes(); document.getElementById("detail").scrollIntoView({ behavior: "smooth" });
+}
+
+// --- Aufbau --------------------------------------------------------------
+legend("lg-month", PROPS.map(([, n, c]) => [n, c]));
+legend("lg-detail", [["aktueller Wert", "--s1"], ["überholt", "--s1", "ring"], ["Rückzug (entfernt)", "--s2", "cross"]]);
+const hmProp = document.getElementById("hm-prop");
+hmProp.innerHTML = `<option value="all">alle</option>` + PROPS.map(([p, n]) => `<option value="${p}">${n}</option>`).join("");
+const dProp = document.getElementById("d-prop");
+dProp.innerHTML = PROPS.map(([p, n]) => `<option value="${p}">${n}</option>`).join("");
+const dCity = document.getElementById("d-city");
+dCity.innerHTML = [...new Set(obs.map(o => o.e))].sort((a, b) => name(a).localeCompare(name(b), "de"))
+  .map(c => `<option value="${c}">${name(c)}</option>`).join("");
+dCity.value = "Q1741"; if (!dCity.value) dCity.selectedIndex = 0;
+document.getElementById("show-base").addEventListener("change", drawMonths);
+hmProp.addEventListener("change", drawHeat);
+document.getElementById("hm-sort").addEventListener("change", drawHeat);
+[dCity, dProp, document.getElementById("d-onlycur")].forEach(e => e.addEventListener("change", drawLanes));
+addEventListener("resize", () => { drawMonths(); drawLanes(); });
+drawMonths(); drawHeat(); drawLanes();
+</script>
+</body>
+</html>

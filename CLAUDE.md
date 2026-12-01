@@ -99,6 +99,7 @@ LM_OFFLINE=1 ~/.venvs/layered-memory/bin/python testbed/fetch.py stream  # nur C
 
 make test          # Kerntest (scripts/test.sh) + Python-Unittests
 make testbed-l0    # DB lm_testbed neu: Schema, testbed/ontology.sql, Strom → L0
+make viz           # Ansicht erzeugen und im Browser öffnen
 ```
 
 `scripts/test.sh` spielt `schema/*.sql` und `examples/*.sql` in

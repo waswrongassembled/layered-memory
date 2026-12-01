@@ -1,3 +1,4 @@
 .DS_Store
 testbed/data/
 __pycache__/
+.playwright-mcp/

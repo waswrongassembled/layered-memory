@@ -3,7 +3,7 @@ PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0
+.PHONY: test test-sql test-py testbed-db testbed-l0 viz
 
 test: test-sql test-py
 
@@ -23,3 +23,8 @@ testbed-db:
 # Phase 2: ganzen Strom nach L0 (offline, aus $(LM_DATA_DIR)/stream.jsonl)
 testbed-l0: testbed-db
 	$(PY) testbed/load_l0.py --db dbname=$(TESTBED_DB)
+
+# Lokale Ansicht als eine HTML-Datei: $(LM_DATA_DIR)/viz/index.html
+viz:
+	$(PY) testbed/viz.py --db dbname=$(TESTBED_DB)
+	open $(LM_DATA_DIR)/viz/index.html
