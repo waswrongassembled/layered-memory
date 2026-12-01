@@ -69,7 +69,7 @@ Folge für unsere Annahmen: Die Kaskade muss dort gemessen werden, wo die
 geänderte Grundlage nicht im Antwortkontext steht. Eingetragen in
 `open-questions.md` #13 und #14; `prior-art.md` aktualisiert.
 
-**Aufgabe 4 – Roadmap**: siehe `docs/roadmap.md`.
+**Aufgabe 4 – Roadmap** (`docs/roadmap.md`). M0 Kernkorrekturen aus dem Review vor das Testbed gestellt, weil A4, A5, A7 und A8 die Messungen verfälschen würden. MCP minimal mit Read-Sets (M4) vor die Störfälle gezogen, weil Schwachstelle 6 ohne Server nicht testbar ist. Fünf Entscheidungspunkte E1–E5; E2 (Kaskaden-Ablation) entscheidet über den weiteren Weg.
 
 **Offen für den Auftraggeber**: siehe Bericht am Ende der Sitzung und
 `docs/roadmap.md`, Abschnitt „Entscheidungen“.
