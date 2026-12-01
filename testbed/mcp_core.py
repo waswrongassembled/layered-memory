@@ -231,6 +231,10 @@ class Session:
                  where ci.claim_version_id = %s order by ci.id""", (c["version_id"],))
             alts = live.build_alternatives(term, c["value"], inputs)
             d = live.decide(alts, rule, strict)
+            if any(i["observation_id"] is None for i in inputs):
+                # Aussage aus Aussagen (L2+): Eingaben sind nach dem Hauptwert
+                # des Ableiters entschieden, nicht nach der angefragten Regel (#24)
+                d["inputs_decided_by"] = "{}@{}".format(*live.DEFAULT_RULE)
             d.update(claim_id=c["claim_id"], version_id=c["version_id"], term=c["term"],
                      subject=c["subject"], conditions=c["conditions"], status=c["status"],
                      deriver=c["deriver"], read_from=c["read_from"])

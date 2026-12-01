@@ -169,4 +169,8 @@ def decide(alts, rule_spec=None, strict=False):
         reason = "Regel entscheidet" if idx is not None else "Gleichstand, Regel entscheidet nicht"
     out.update(decided=idx is not None, reason=reason,
                value=alts[idx].value if idx is not None else None, chosen=idx)
+    if idx is not None and not alts[idx].primary:
+        # open-questions #24 (a): abgeleitete Aussagen folgen dieser Wahl nicht
+        out["note"] = (f"Abgeleitete Aussagen rechnen mit dem Hauptwert des Ableiters "
+                       f"({DEFAULT_RULE[0]}@{DEFAULT_RULE[1]}), nicht mit dieser Wahl")
     return out

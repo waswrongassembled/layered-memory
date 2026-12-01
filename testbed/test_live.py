@@ -68,6 +68,10 @@ class Rules(unittest.TestCase):
     def test_default(self):
         self.assertEqual(live.decide(self.alts)["rule"], "deriver_primary@1")
 
+    def test_note_when_not_primary(self):
+        self.assertIn("note", live.decide(self.alts, "latest_recorded@1"))
+        self.assertNotIn("note", live.decide(self.alts, "deriver_primary@1"))
+
     def test_strict(self):
         r = live.decide(self.alts, "latest_recorded", strict=True)
         self.assertFalse(r["decided"])
