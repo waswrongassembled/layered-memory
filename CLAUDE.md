@@ -1,0 +1,105 @@
+# CLAUDE.md – layered-memory
+
+Kurzfassung für jede Sitzung. Details stehen in `docs/`, hier nur Verweise.
+
+## Ziel
+
+Nachvollziehbarer Wissenspool für KI-Agenten: Jede Angabe ist bis zu ihrer
+Quelle rückverfolgbar und wird automatisch neu berechnet, wenn sich ihre
+Grundlage ändert. Gegen drei Schwächen heutiger Modelle: Verluste beim Abruf
+über Text, Schlussfolgerungen ohne Grundlage, Echokammer durch reine
+Selbstprüfung. → `README.md`
+
+## Positionierung
+
+Der Gedächtnis-Mechanismus (Historie, Herkunft, Kaskade, Prüfung) ist 2026
+gut erforscht (PACMI, MemTX, StateFuse, MemoRepair, MAP-Graph, MemClaw …):
+übernehmen, nicht neu erfinden. Eigener Beitrag: Rohbeobachtungen als
+Fundament, Zählung unabhängiger Herkunftslinien, Ontologie-Abonnements für
+neue Daten, Agentengedächtnis und Weltwissen in einem Modell.
+→ `docs/prior-art.md`, `docs/research/`
+
+## Architektur in Kürze
+
+- **L0** `observations`: nur anhängen; Fehler werden durch neue Beobachtung
+  überholt (`supersedes_observation_id`).
+- **L1…Ln** `claims`/`claim_versions`: abgeleitete Aussagen mit Evidenz,
+  versioniert; Kanten `claim_inputs` mit Rolle
+  `derived_from|supports|contradicts|condition`. Widerspruch → `contested`.
+- **Live**: zur Anfragezeit, nicht gespeichert, Antwort mit Ableitungspfad +
+  Release-ID.
+- Outbox → Router (`route_outbox`, Ontologie-Abonnements) → Jobs nach Tiefe;
+  Rückzug → `invalidate_dependents` (transitiv). Gärtner + Stichproben für
+  fehlende Kanten.
+- Modelle: Lesen über MCP (typisiert), Schreiben nur als `proposals` mit
+  Pflicht-Evidenz.
+- Scopes als Baum `public → org → project/user`; Kanten nur zum eigenen Scope
+  oder zu Vorfahren.
+
+→ `docs/architecture.md`, `docs/adr/`, `docs/mcp-interface.md`,
+`docs/validation.md`
+
+## Getroffene Entscheidungen (nicht ohne Rückfrage umwerfen)
+
+- Postgres zuerst, eine Instanz, Outbox + Worker. Keine Graphdatenbank, kein
+  Differential Dataflow, keine Message-Queue, solange Messungen das nicht
+  begründen. Apache AGE höchstens als Zwischenschritt, falls rekursive Suche
+  klemmt.
+- Aussagen mit Evidenz statt Wahrheiten. Keine Aussage ohne Evidenz. Keine
+  Kante über Scope-Grenzen.
+- Testdomänen in dieser Reihenfolge: Wikidata → Software-Sicherheit (OSV) →
+  Wissenschaft mit Rückzügen (OpenAlex + Retraction Watch, einziger
+  Modell-Ableiter). MemDerive als externer Benchmark.
+- Wichtigste Messung: Nutzen der Kaskade (Ablation, `docs/open-questions.md`
+  #13). Bestätigt sich PACMIs Nullbefund, wackelt ein Kernargument.
+
+Plan und Gegenmaßnahmen zu den 8 bekannten Schwachstellen:
+`docs/testbed-plan.md`. Fahrplan: `docs/roadmap.md`.
+
+## Arbeitsweise
+
+- Widersprechen, wenn ein Ansatz Schwächen hat. Falsche Prämissen zuerst
+  klarstellen.
+- Nicht raten: Versionen, APIs, Datenformate, Zahlen prüfen. Annahmen als
+  **Annahme** kennzeichnen. Keine Quellen, URLs, Funktionsnamen erfinden.
+- Jede Architekturentscheidung als neues ADR in `docs/adr/` (fortlaufend
+  nummeriert; Status, Kontext, Entscheidung, Folgen, Verworfenes).
+- Schema nur über neue Dateien `schema/004_…` ff. ändern; bestehende nie
+  umschreiben.
+- Abweichungen vom Plan und offene Fragen in `docs/open-questions.md`, nicht
+  stillschweigend entscheiden.
+- Kleine Commits mit lauffähigem Stand, Messages auf Deutsch.
+  `scripts/test.sh` muss nach jedem Commit grün sein.
+- Dokumente auf Deutsch, Code und Bezeichner auf Englisch.
+- Datenschutz: keine personenbezogenen Daten in `public`-Scope, Logs oder
+  Embeddings; beim Abruf externer Daten nur holen, was gebraucht wird.
+- Externe APIs höflich: User-Agent mit Kontakt, Rate-Limit, Cache.
+
+## Befehle
+
+```bash
+# Postgres 16 lokal starten (Homebrew, ohne Autostart beim Login)
+brew services run postgresql@16
+pg_isready
+
+# Schema + Beispiele in frische DB einspielen; Abbruch bei jedem Fehler/assert
+./scripts/test.sh lm_test        # löscht und erzeugt die DB lm_test neu
+
+# Interaktiv
+psql -d lm_test
+```
+
+`scripts/test.sh` spielt `schema/*.sql` und `examples/*.sql` in
+Dateinamen-Reihenfolge ein. Neue Schemadateien und Beispiele werden damit
+automatisch mitgetestet.
+
+## Dateien
+
+| Pfad | Inhalt |
+|---|---|
+| `schema/001_core.sql` | Tabellen |
+| `schema/002_functions.sql` | Trigger, Router, Invalidierung, Prüfpipeline, Herkunft |
+| `schema/003_rls.sql` | Row-Level-Security je Scope |
+| `examples/` | Durchgespielte Szenarien mit `assert` (= Tests) |
+| `docs/testbed-plan.md` | Testbed, Schwachstellen, Engpassmessung |
+| `docs/open-questions.md` | Offene Entscheidungen |
