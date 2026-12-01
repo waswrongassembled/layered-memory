@@ -85,6 +85,13 @@ ask to rank by the figures in the excerpt. Pilot v1 answers are discarded
 (kept outside the repo as `pilot-v1-*`); pilot v2 (same 30 items, 210
 calls, no errors, no unparsable answers) counts towards the main run.
 
+## Results (2026-12-01)
+See `docs/journal.md` (M6) and `testbed/results/ablation-{haiku,sonnet}.csv`.
+Stale-answer rate (Haiku, n = 100): with basis full 0 %, direct 4 %, off 7 %
+(full vs. off p = 0.016); without basis full 0 %, direct 30 % (all depth-2
+items), off 100 %; raw 98 % fresh. H1, H3 hold; H2 holds weakly; H4 does not
+(raw is as good as full here, at 2–5× the context).
+
 ## Consequences
 + Directly tests the claim PACMI could not: effect of the cascade when the
   changed basis is absent from the context, and whether a model catches an

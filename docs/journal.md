@@ -386,3 +386,69 @@ A6 (status history) is not part of M0.
     with each other. After the wave a new release, `auto` reads live.
 - Regression: M4 acceptance, smoke test (10 tools), five fault scenarios
   green.
+
+## 2026-12-01 – Erasure, rollout, English docs, M6 cascade ablation
+
+- **Erasure per person** (ADR-0017 point 3, schema/015–017, example 9):
+  request → retractions with the same data key → recomputation → purge of
+  derived values, run outputs, review items, cache vectors. Three rounds of
+  security review findings fixed (shadow runs without claim versions,
+  reversible content hashes, link from request to person); runs are now
+  found through `derivation_run_inputs`. Known limit: shadow runs from
+  before 017.
+- **wave_status** only for the reader's own scope (schema/013, finding from
+  the push review).
+- **Rollout** (#22, ADR-0020, schema/014): elevation band reaches 45/45
+  cities; density v2 shadow → promote → all 46 densities from v2.
+- **Two tolerances** (#23, ADR-0022, schema/018). Replay with 1 % cutoff
+  tolerance on population: −1.8 % computations, 43 derived claims deviate
+  (density ≤ 0.82 %, growth ≤ 0.11 pp), 18/120 steps loss-free. Not worth
+  it here; cutoff stays exact.
+- **Docs in English**, README with screenshots of the view
+  (`docs/img/testbed-wikidata/`).
+- **M6 cascade ablation** (ADR-0021, `testbed/ablation.py`): 100 real
+  changes (40 densities, 30 growth rates at depth 2, 30 rankings), 7 prompts
+  each, Haiku 5.5 via `claude -p`; Sonnet 5.5 on 20 items. Pilot v1 found a
+  ranking measurement problem (model's own definition of "European
+  capital", outside knowledge); fixed, pilot v2 counted.
+
+  Stale-answer rate, Haiku (n = 100 per cell):
+
+  | arm | basis in context | no basis |
+  |---|---|---|
+  | full (cascade) | 0 % | 0 % |
+  | direct only | 4 % | 30 % (growth, depth 2: 100 %) |
+  | off (stale) | 7 % | 100 % |
+  | raw (L0 only, model computes) | 0 % stale, 98 % fresh | – |
+
+  Exact McNemar, stale yes/no, paired: with basis full vs. off 0:7,
+  p = 0.016; full vs. direct 0:4, p = 0.125; without basis full vs. off
+  0:100, full vs. direct 0:30, both p < 0.001. Sonnet (20 items) same
+  pattern: with basis off 2/20 stale (p = 0.5), without basis 20/20.
+
+  Findings:
+  - H1 holds (by construction): if only the derived claim is served, no
+    cascade means stale answers, every time, for both models.
+  - H3 holds: "direct dependents only" leaves every depth-2 growth rate
+    stale without basis. Depth matters.
+  - H2 holds weakly: with the new basis in the context the model recomputes
+    almost always (density: always). The residual 7 % stale answers come
+    from two patterns: the stale ranking contains a city the new inputs no
+    longer list and the model merges it in; or the basis is not enough to
+    recompute (series without a 10-year span) and the model falls back to
+    the stale derived value. PACMI's explanation is confirmed: with the
+    basis in context the cascade adds little.
+  - H4 mostly not as expected: raw L0 + model computation reaches 98 %
+    fresh even for growth and ranking, at 2–5× the context (median 1,654
+    vs. 344 characters for growth, 2,036 vs. 622 for ranking).
+  - Consequence for the core argument (#13): the cascade's answer benefit
+    is real where the basis is **not** delivered with the claim; at depth 1–2
+    with small inputs a model can recompute from raw data. The case for the
+    cascade therefore rests on (a) answers that cite derived claims without
+    their full basis, (b) depth and breadth where raw context does not fit
+    or cannot be recomputed by the model (domain 3), (c) cost per answer,
+    (d) traceable state independent of the answer model. To be tested in
+    domains 2 and 3, not assumed.
+  - Limits: one domain with depth ≤ 2, small model plus a 20-item
+    cross-check, one run, temperature not controlled, harness context that
+    Claude Code adds (constant across arms).

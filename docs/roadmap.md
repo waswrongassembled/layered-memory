@@ -6,9 +6,10 @@ across the three test domains. Basis: `docs/testbed-plan.md`,
 deliberately absent; they can only be made reliably after M1 (scope of
 Wikidata) and M3 (runtime per step).
 
-**Status 2026-12-01:** M0–M5 complete (evidence in `docs/journal.md`,
-measurement data in `testbed/results/`). Next step M6; it needs model
-calls, so budget and approval.
+**Status 2026-12-01:** M0–M6 complete (evidence in `docs/journal.md`,
+measurement data in `testbed/results/`). Next: M7 (domain OSV). M6 result:
+the cascade's answer benefit is where the basis is not delivered with the
+claim (ADR-0021).
 
 Each milestone ends with a green `scripts/test.sh`, an entry in
 `docs/journal.md` and, where a decision was made, an ADR.

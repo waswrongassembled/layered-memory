@@ -120,11 +120,20 @@ The view is a single local HTML file generated from the database
 
 ## Status
 
-As of 2026-12-01: milestones M0–M5 done (core schema, Wikidata testbed,
+As of 2026-12-01: milestones M0–M6 done (core schema, Wikidata testbed,
 replay, MCP server with read sets, fault scenarios, value contracts,
-decision rules, gating, rollout, erasure). Next: **M6, the cascade
-ablation** – does automatic recomputation actually reduce stale answers
-by a model? See [`docs/roadmap.md`](docs/roadmap.md). Assumptions are marked
+decision rules, gating, rollout, erasure, cascade ablation). Next: domain 2
+(OSV). See [`docs/roadmap.md`](docs/roadmap.md).
+
+**Does the cascade help answers?** (M6, [ADR-0021](docs/adr/0021-cascade-ablation-design.md),
+100 real changes, Haiku 5.5): if a derived claim is served without its
+basis, no cascade means 100 % stale answers and "direct dependents only"
+leaves every depth-2 value stale; with the cascade, 0 %. If the changed
+basis is in the context, the model recomputes itself and only 7 % of
+answers stay stale without the cascade – and raw L0 data alone gives 98 %
+fresh answers at 2–5× the context. The cascade matters where the basis
+cannot be delivered with the answer; this has to be shown again in deeper
+domains. Assumptions are marked
 as **Assumption** in the text.
 
 ## Contents
