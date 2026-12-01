@@ -18,3 +18,15 @@ insert into terms (id, parent_id, label, unit) values
     ('place.head_of_government',     'place', 'Regierungschef/Bürgermeister', null),
     ('place.elevation',              'place', 'Höhe über dem Meer',         'm')
 on conflict (id) do nothing;
+
+-- Abgeleitete Begriffe (Phase 3)
+insert into terms (id, parent_id, label, unit) values
+    ('place.population_series',  'place', 'Einwohner-Zeitreihe',                null),
+    ('place.population_density', 'place', 'Bevölkerungsdichte',                 'per_km2'),
+    ('place.population_growth',  'place', 'Jährliche Wachstumsrate (CAGR)',     null),
+    ('place.population_ranking', 'place', 'Rangliste der Hauptstädte je Jahr', null)
+on conflict (id) do nothing;
+
+-- Ableiter-Eingaben suchen Beobachtungen je Begriff und Entität
+create index if not exists observations_term_entity
+    on observations (term_id, (payload->>'entity'));

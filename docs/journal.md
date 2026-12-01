@@ -215,3 +215,20 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
   Aussage mit `provenance()`; Stufe 3 (nach Phase 5) Wellen je
   Abspielschritt (welche Aussagen `stale`, Jobs, Ableiter-Aufrufe vs.
   Fortschreibungen nach ADR-0014).
+
+## 01.12.2026 – Testbed Phase 3 (Ableiter)
+
+- `testbed/derivers.py`: fünf Ableiter (current_value, population_series,
+  population_density, growth_rate, ranking_by_population), je
+  `targets`/`gather`/`compute`; `compute` rein und ohne DB getestet
+  (`test_derivers.py`, 17 Tests). Registrierung idempotent aus Python
+  (`register`), Abonnements ohne Unterbegriffe. Neue Begriffe und Index
+  `observations_term_entity` in `testbed/ontology.sql`.
+- Probelauf current_value über alle 1.346 Ziele (ohne Schreiben):
+  zunächst Bern 2024 = 4.419 Einwohner, weil Stadtteil-Werte (P518) als
+  Gesamtzahl galten. Regel ergänzt (P518/P1539/P1540 ausschließen). Danach
+  1.312 Aussagen, 34 ohne gültigen Wert, 12 `contested`. Regeln:
+  open-questions #18.
+- Einheiten-QIDs per `wbgetentities` geprüft statt aus dem Gedächtnis;
+  dabei zwei Eingabefehler in Wikidata gefunden („2021“, „Metra“ als
+  Einheit).

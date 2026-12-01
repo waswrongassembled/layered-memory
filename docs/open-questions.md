@@ -91,3 +91,34 @@
     - Einheiten nicht normalisiert (Fläche in km², m², ha); das macht
       Phase 3.
     - Treiber `psycopg` 3.3.9.
+18. **Regeln der Ableiter in Testbed-Phase 3 (01.12.2026), zur Bestätigung**
+    (`testbed/derivers.py`):
+    - `current_value` je (Begriff, Stadt, Stichtag): `deprecated` und
+      „kein Wert“ fallen weg; bevorzugter Rang vor normalem; Teilwerte mit
+      P518/P1539/P1540 (Stadtteil, nur Männer/Frauen) fallen weg – sonst
+      wurde Bern 2024 mit 4.419 statt 146.455 Einwohnern geführt. Bei Staat
+      und Regierungschef zählen Statements ohne Endzeitpunkt (P582), falls
+      vorhanden. Hauptwert: belegte Linie vor `wikidata:unreferenced`,
+      dann jüngste Beobachtung. **Annahme:** Diese Auswahl ist eine
+      Systemregel, keine Wahrheitsaussage.
+    - Andere Werte: innerhalb 1 % → `supports`; darüber und andere Linie →
+      `contradicts` (→ `contested`); gleiche Linie mit anderem Wert → keine
+      Kante. Probelauf: 12 von 1.312 Aussagen `contested` (v. a. Prag und
+      Paris historisch, Höhe von Wien und Riga).
+    - Einheiten nur nach geprüfter Liste (km², m², ha; m, ft; Einwohner,
+      Mensch); unbekannte Einheiten (z. B. „2021“, „Metra“ – Eingabefehler
+      in Wikidata) und einheitenlose Flächen werden verworfen, nicht
+      geraten. 34 Ziele ohne gültigen Wert.
+    - `current_value` liest Herkunft (`reads_provenance = true`), wird also
+      nie fortgeschrieben (ADR-0014); die vier anderen lesen nur Werte.
+    - Plan nennt `population_series` L1; sie hängt hier von den
+      `current_value`-Aussagen ab (Tiefe 2), damit Rang- und Widerspruchs-
+      regeln nicht doppelt existieren.
+    - `population_density`: jüngster Stichtag der Einwohnerzahl durch
+      jüngste datierte Fläche, sonst undatierte Fläche.
+    - `growth_rate` (Begriff `place.population_growth`): CAGR vom jüngsten
+      Stichtag zum jüngsten, der mindestens 10 Jahre früher liegt, sonst zum
+      frühesten; jahresgenau.
+    - `ranking_by_population`: je Jahr ab 2010 (Subjekt
+      `capitals:europe`, Bedingung `year`), je Stadt der genaueste Stichtag
+      im Jahr. Städte ohne Wert im Jahr fehlen in der Liste.
