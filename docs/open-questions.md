@@ -171,3 +171,26 @@
     oder so lassen. Umfang: 26 Paare (Stadt, Jahr) mit mehr als einer
     Einwohner-Aussage.
     → **Entschieden 01.12.2026:** Stichtage der Aussagen auf das Jahr kürzen (`derivers.claim_conditions`); L0 bleibt unverändert. Ergebnis: 1.445 statt 1.471 Aussagen, 28 statt 12 `contested`, weiterhin verlustfrei.
+21. **Befunde und Abweichungen aus M4 (MCP, 01.12.2026):**
+    - SDK `mcp` 2.3.0 (`mcp.server.mcpserver.MCPServer`), Transport stdio.
+      Scope und Akteur aus der Umgebung als Stellvertreter für die
+      Authentifizierung; echte Authentifizierung fehlt.
+    - Lesen über `lm_reader` mit RLS; Read-Set und Episoden schreibt der
+      Server über eine Eigentümer-Verbindung (kein Werkzeug schreibt
+      Aussagen). **Annahme:** genügt für das Testbed; für Betrieb eine
+      eigene Schreibrolle nur mit `record_episode`.
+    - **Read-Set gilt je Aufgabe:** Erst sammelte die Sitzung alles; nach
+      einer breiten Abfrage (alle Einwohnerzahlen) hing die nächste
+      Episode an 1.104 Aussagen und wäre bei fast jeder Änderung als
+      betroffen gemeldet worden. Jetzt leert `record_episode` das Read-Set.
+      Offen: breite Abfragen bleiben grob (wer 1.000 Werte liest, hängt an
+      1.000); feinere Erfassung (nur tatsächlich verwendete Werte) braucht
+      Mitwirkung des Agenten.
+    - `get_history` zählt nicht zum Read-Set (Historie ist kein aktuelles
+      Wissen); `get_provenance` schon (alle Versionen auf dem Pfad).
+    - Nicht umgesetzt: `propose_claim`, `report_contradiction`,
+      `find_similar`, Releases als Lesestand. `as_of` liefert den
+      Wissensstand der Datenbank (`recorded_at`), im Testbed also
+      Abspielzeit, nicht Wikidata-Zeit (Review A6).
+    - Episoden im `public`-Scope werden abgelehnt (Datenschutz);
+      Verschlüsselung nach ADR-0017 noch nicht umgesetzt.

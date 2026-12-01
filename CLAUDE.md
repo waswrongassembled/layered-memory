@@ -102,7 +102,11 @@ make testbed-l0    # DB lm_testbed neu: Schema, testbed/ontology.sql, Strom → 
 make testbed-worker # Ableiter rechnen lassen, bis nichts mehr offen ist
 make testbed-crash # Absturztest (M2-Abnahme)
 make testbed-replay # Phase 5: monatsweise abspielen + Prüfungen → testbed/results/
+make testbed-mcp   # M4-Abnahme: 10 Fragen, Schwachstelle 6, MCP-Rauchtest
 make viz           # Ansicht erzeugen und im Browser öffnen
+
+# MCP-Server (stdio) in Claude Code einbinden; Scope/Akteur per LM_SCOPE/LM_ACTOR
+claude mcp add layered-memory -- ~/.venvs/layered-memory/bin/python testbed/mcp_server.py
 ```
 
 `scripts/test.sh` spielt `schema/*.sql` und `examples/*.sql` in

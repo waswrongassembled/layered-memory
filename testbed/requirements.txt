@@ -5,3 +5,4 @@ requests==2.34.2
 urllib3==2.8.0
 psycopg==3.3.9
 psycopg-binary==3.3.9
+mcp==2.3.0

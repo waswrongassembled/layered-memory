@@ -30,3 +30,12 @@ on conflict (id) do nothing;
 -- Ableiter-Eingaben suchen Beobachtungen je Begriff und Entität
 create index if not exists observations_term_entity
     on observations (term_id, (payload->>'entity'));
+
+-- Sitzungen von Agenten (M4): Projekt-Scope unter public, Akteur des Testagenten
+insert into scopes (id, parent_id, kind, name) values
+    ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-000000000001', 'org', 'org:testbed'),
+    ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000c2', 'project', 'project:testbed-agent')
+on conflict (id) do nothing;
+insert into actors (id, kind, display_name)
+values ('00000000-0000-0000-0001-000000000002', 'model', 'testbed-agent')
+on conflict (id) do nothing;

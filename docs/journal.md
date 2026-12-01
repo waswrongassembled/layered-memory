@@ -308,3 +308,22 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
   Lehre: schreibende Funktionen nur in einer Transaktion mit Rollback
   messen. Nebenbei Beispiel für ADR-0014: 9 Jobs, 1 Ableiter-Aufruf,
   4 Fortschreibungen, 50 ms.
+
+## 01.12.2026 – M4: MCP minimal mit Read-Sets
+
+- SDK geprüft statt angenommen: `mcp` 2.3.0, API `MCPServer`/`@tool`/
+  `run("stdio")`; Client-Attribut heißt `structured_content`.
+- `schema/010_read_sets.sql`: Sitzungen, Read-Sets, Kanten Episode →
+  gelesene Version (mit Scope-Regel), `record_episode`, Trigger meldet
+  betroffene Episoden bei nicht gleichwertiger neuer Version oder
+  Rückzug, auch über gleichwertige Ketten (v1 ≡ v2 → v3). Test
+  `examples/05_read_sets.sql`.
+- `testbed/mcp_core.py` (Logik), `mcp_server.py` (7 Werkzeuge),
+  `questions.md` (10 Fragen), `mcp_acceptance.py` (auf DB-Kopie),
+  `mcp_smoke.py` (echtes stdio). Abnahme: 10/10 Fragen, Revisions-IDs
+  über MCP = `provenance()` als Eigentümer; Lesen als `lm_reader`;
+  Schwachstelle 6: geänderte Wiener Einwohnerzahl → beide gelesenen
+  Aussagen der Episode als `changed` gemeldet.
+- Befund und Korrektur: Read-Set über die ganze Sitzung zu grob (1.104
+  Kanten nach einer breiten Abfrage) → gilt jetzt je Aufgabe.
+  open-questions #21.

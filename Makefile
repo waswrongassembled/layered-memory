@@ -3,7 +3,7 @@ PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay viz
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp viz
 
 test: test-sql test-py
 
@@ -35,6 +35,11 @@ testbed-crash:
 # Phase 5: monatsweise abspielen mit Prüfungen (legt lm_testbed neu an)
 testbed-replay: testbed-db
 	$(PY) testbed/replay.py --db dbname=$(TESTBED_DB)
+
+# M4: zehn Abnahmefragen + Schwachstelle 6 (Kopie von lm_testbed), dann MCP über stdio
+testbed-mcp:
+	$(PY) testbed/mcp_acceptance.py
+	$(PY) testbed/mcp_smoke.py
 
 # Lokale Ansicht als eine HTML-Datei: $(LM_DATA_DIR)/viz/index.html
 viz:
