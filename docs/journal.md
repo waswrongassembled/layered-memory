@@ -290,3 +290,21 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
 - #20 umgesetzt (Stichtag → Jahr in `derivers.claim_conditions`). Lauf 2:
   weiterhin alles grün, 1.445 Aussagen, 28 `contested` (vorher 12),
   552 Fortschreibungen, Median 145 ms, max 7,8 s.
+
+## 01.12.2026 – E1: claim_jobs, Engpassbericht
+
+- `schema/009_claim_jobs_scaling.sql`: Kandidaten in Reihenfolge (Tiefe,
+  ID), `job_ready` nur bis zum Limit. Lauf `run-2026-12-01-e1`: Max 7,8 s
+  → 2,2 s, erster Schritt 4,3 s → 1,2 s, Median 127 ms, gleiches
+  Ergebnis, alle Prüfungen grün. Grenze 5 s je Monat eingehalten (E1).
+- `testbed/results/bottlenecks.md`: Postgres trägt Domäne 1; kein Grund
+  für Graphdatenbank/Queue. Early Cutoff greift nur in Schritten (552
+  Fortschreibungen monatsweise, 0 in einem Stück). Messlücken: Mehrfach-
+  berechnung je Schritt, Lesen während Welle (M4), synthetische
+  Vervielfachung (#6).
+- Panne beim Messen: `EXPLAIN ANALYZE select invalidate_dependents(…)`
+  führt die Funktion aus und hat in `lm_testbed` Aussagen auf `stale`
+  gesetzt. Nur Testdaten; Worker bis Leerlauf, danach verlustfrei.
+  Lehre: schreibende Funktionen nur in einer Transaktion mit Rollback
+  messen. Nebenbei Beispiel für ADR-0014: 9 Jobs, 1 Ableiter-Aufruf,
+  4 Fortschreibungen, 50 ms.

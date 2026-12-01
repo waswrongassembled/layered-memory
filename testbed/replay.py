@@ -204,6 +204,8 @@ def main(argv=None):
 
             lo_iso = hi_iso
             hi = add_months(hi, args.months)
+    if diff_log.stat().st_size == 0:
+        diff_log.unlink()
     print(f"Ergebnis: {out}")
     return 0
 
