@@ -39,3 +39,18 @@ on conflict (id) do nothing;
 insert into actors (id, kind, display_name)
 values ('00000000-0000-0000-0001-000000000002', 'model', 'testbed-agent')
 on conflict (id) do nothing;
+
+-- Wertvertrag (ADR-0015, schema/011): Stichtag → Jahr, außer bei
+-- abweichender Genauigkeit. Entspricht derivers.claim_conditions; SQL
+-- macht die Regel verbindlich, Python nutzt sie zum Suchen der Ziele.
+-- Werte bleiben exakt: eine Toleranz beim Early Cutoff würde Abhängige
+-- aus leicht abweichenden Eingaben fortschreiben und den Verlustfrei-
+-- Vergleich gegen die Neuberechnung brechen (open-questions #23).
+insert into term_contracts (term_id, condition_rules) values
+    ('place.population', '{"point_in_time": {"op": "year", "unless": "precision"}}')
+on conflict (term_id) do nothing;
+
+-- Worker als Akteur für automatische Releases bei Leerlauf (ADR-0019, schema/012)
+insert into actors (id, kind, display_name)
+values ('00000000-0000-0000-0001-000000000003', 'service', 'testbed-worker')
+on conflict (id) do nothing;

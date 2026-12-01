@@ -208,3 +208,25 @@
     - Schattenmodus vergleicht exakt: Rundung auf ganze Einwohner/km² gilt
       als Abweichung. Mit Wertvertrag (ADR-0015) wäre Toleranz je Begriff
       möglich.
+
+23. **Zwei Toleranzen statt einer (Befund M5, Wertvertrag, 01.12.2026):**
+    ADR-0015 sieht eine Gleichheit je Begriff für Early Cutoff *und*
+    supports/contradicts vor. Im Testbed geht das nicht zusammen: Mit 1 %
+    Toleranz beim Cutoff würden Dichte und Wachstum aus der alten
+    Einwohnerzahl fortgeschrieben und die Prüfung „verlustfrei gegen
+    Neuberechnung“ bräche, obwohl fachlich nichts falsch ist. Umgesetzt:
+    Vertrag für Cutoff im Testbed exakt; die 1 % für Stützung bleiben im
+    Ableiter. Drift ist abgesichert (Vergleich gegen den Anker der
+    Gleichwertigkeitskette, Beispiel 6). Vorschlag: zwei Felder im
+    Vertrag (`agreement_tolerance` für Stützung, `cutoff_tolerance` für
+    Fortschreibung) und die Verlustfrei-Prüfung nach Vertrag statt
+    exakt. Messung dazu in M6: Wie viele Neuberechnungen spart eine
+    Cutoff-Toleranz, und ändert sie Antworten?
+24. **Entscheidungsregeln wirken nicht auf abgeleitete Werte (M5,
+    ADR-0018):** `answer` mit `latest_recorded@1` kann für Wien eine
+    andere Einwohnerzahl liefern, die Dichte bleibt aber aus dem
+    gespeicherten Hauptwert gerechnet. Optionen: (a) so lassen und in der
+    Antwort kennzeichnen, (b) abhängige Werte live mit der gewählten
+    Alternative nachrechnen (nur für reine Rechen-Ableiter möglich),
+    (c) je Regel eigene L1-Spur. Empfehlung (a) jetzt, (b) wenn Agenten
+    das in M6 tatsächlich brauchen.
