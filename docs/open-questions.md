@@ -5,7 +5,7 @@
 2. **Ontologie:** eigene, bestehende (z. B. Wikidata, Fachontologien) oder
    gemischt? Wer pflegt sie, und wie wird mit Begriffsänderungen umgegangen,
    ohne den Graphen zu zerreißen?
-    → **Entschieden 01.12.2026:** eigene schlanke Begriffe mit Verweis auf externe IDs (z. B. `place.population` ↔ P1082); Umbenennung nur über neuen Begriff + Alias, Abonnements folgen Aliasen. ADR folgt.
+    → **Entschieden 01.12.2026:** eigene schlanke Begriffe mit Verweis auf externe IDs (z. B. `place.population` ↔ P1082); Umbenennung nur über neuen Begriff + Alias, Abonnements folgen Aliasen. → ADR-0016.
 3. **Ableitungslogik:** Welche Ableiter sind Regeln, Berechnungen, Modelle?
    Wie entscheidet ein Ableiter bei widersprüchlichen Daten: gar nicht
    (`contested`), gewichtet nach Unsicherheit oder nach Qualität der Linie?
@@ -16,7 +16,7 @@
     → **Entschieden 01.12.2026:** zunächst nur strukturierte Quellen. Texte frühestens nach M10, dann als Modell-Ableiter über `proposals` mit Pflicht-Evidenz, nie direkt nach L0.
 5. **Granularität von Aussagen:** Wann sind zwei Bedingungen gleich genug, um
    dieselbe Aussage zu sein? Aktuell exakter JSON-Vergleich, das ist zu streng.
-    → **Entschieden 01.12.2026:** Normalisierung der Bedingungen je Begriff, Teil des Wertvertrags je Begriff (mit #14). ADR folgt; erster Fall: Stichtag → Jahr (#20).
+    → **Entschieden 01.12.2026:** Normalisierung der Bedingungen je Begriff, Teil des Wertvertrags je Begriff (mit #14). → ADR-0015; erster Fall: Stichtag → Jahr (#20).
 6. **Kosten der Invalidierung:** Ab welcher Graphgröße reicht die rekursive CTE
    nicht mehr? Messen, bevor eine Datalog-Engine eingeführt wird.
     → **Stand 01.12.2026:** offen, wird über die Engpassmessung beantwortet (Domäne 1: max. Tiefe 3, kein Engpass bei der CTE; synthetische Vervielfachung steht aus).
@@ -31,7 +31,7 @@
     → **Stand 01.12.2026:** unverändert außen vor.
 10. **Löschung:** Granularität der Datenschlüssel bei Episoden mit mehreren
     Personen.
-    → **Entschieden 01.12.2026:** ein Datenschlüssel je betroffener Person; Episoden mit mehreren Personen je Person verschlüsselt. Löschung löst die normale Invalidierung aus, abgeleitete Aussagen werden neu berechnet oder zurückgezogen (schließt Review A3). ADR vor Domäne 2.
+    → **Entschieden 01.12.2026:** ein Datenschlüssel je betroffener Person; Episoden mit mehreren Personen je Person verschlüsselt. Löschung löst die normale Invalidierung aus, abgeleitete Aussagen werden neu berechnet oder zurückgezogen. → ADR-0017 (vorgeschlagen). **Offen:** Zurückziehen allein schließt A3 nicht, weil abgeleitete Werte im Klartext bleiben; ADR-0017 schlägt physisches Entfernen der abgeleiteten Inhalte vor – zu bestätigen.
 11. **Scope-Vererbung:** starre Regel „Kanten nur nach oben“ (ADR-0008) oder
     Schnittmenge der Quell-Scopes wie bei MAP-Graph? Letzteres ist flexibler,
     aber schwerer zu prüfen.
