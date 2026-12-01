@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Lokale Ansicht der Testbed-Datenbank als eine HTML-Datei (ohne Server).
+"""Local view of the testbed database as a single HTML file (no server).
 
-Stufe 1 (nach Phase 2): Zeitachse der Beobachtungen, Stadt × Jahr,
-Herkunftsstränge je Statement einer Stadt. Stufe 2 (nach Phase 4):
-Herkunftsbaum je Aussage über die Schichten. Später: Wellen je
-Abspielschritt.
+Stage 1 (after phase 2): observation timeline, city × year, provenance
+strands per statement of a city. Stage 2 (after phase 4): provenance tree
+per claim across the layers. Later: waves per replay step.
 
-Aufruf:
+Usage:
   python testbed/viz.py [--db lm_testbed] [--out $LM_DATA_DIR/viz/index.html]
   open ~/layered-memory-data/viz/index.html
 """
@@ -26,7 +25,7 @@ select o.id, o.kind, o.term_id, o.lineage_key, o.observed_at,
        o.payload->>'rank', o.payload->'value'->'value', o.payload->>'baseline',
        observation_is_current(o.id)
   from observations o
- where o.term_id like 'place.%'   -- nur Wikidata-Beobachtungen, keine Episoden
+ where o.term_id like 'place.%'   -- Wikidata observations only, no episodes
  order by o.observed_at, o.id
 """
 
@@ -107,7 +106,7 @@ def main(argv=None):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
-    print(f"{len(data['observations'])} Beobachtungen, {len(claims)} Aussagen, {len(edges)} Kanten"
+    print(f"{len(data['observations'])} observations, {len(claims)} claims, {len(edges)} edges"
           f" → {out} ({out.stat().st_size // 1024} KB)")
     return 0
 

@@ -1,86 +1,154 @@
 # layered-memory
 
-Arbeitstitel. Entwurf, Stand 30.11.2026.
+A traceable knowledge pool for AI agents. Every statement can be followed
+back to its sources and is **recomputed automatically when those sources
+change**.
 
-Eine Gedächtnisarchitektur für KI-Systeme, in der Wissen nicht als Text in
-ein Kontextfenster gestopft wird, sondern in **Schichten** liegt: unten
-unveränderliche Beobachtungen, darüber abgeleitete Aussagen mit Evidenz, oben
-eine Live-Ableitung zur Anfragezeit. Jede Aussage kennt ihre Grundlage und
-wird **automatisch neu berechnet, wenn sich diese ändert**. Modelle greifen
-über typisierte Werkzeuge zu und schreiben nur Vorschläge, die vor der
-Übernahme geprüft werden.
+![Provenance tree: Vienna's population growth rate (L3) rests on a population
+series (L2), 26 yearly population claims (L1) and 28 Wikidata revisions (L0)
+from three independent lineages](docs/img/testbed-wikidata/provenance-tree-growth.png)
 
-## Warum
+*Provenance tree from the Wikidata testbed: Vienna's growth rate (right)
+rests on a population series, 26 yearly population claims and 28 Wikidata
+revisions from three lineages (left). Green edges support, orange edges
+contradict. If any revision on the left changes, everything to its right is
+recomputed; nothing else is.*
 
-Heutige Modelle haben drei strukturelle Schwächen, die größere Kontextfenster
-nicht lösen:
+## Why
 
-1. **Abruf über Text:** Das Modell übersetzt sein Informationsbedürfnis in
-   eine Suchanfrage, bekommt Textschnipsel zurück und muss sie neu
-   interpretieren. Bei jeder Übersetzung geht etwas verloren.
-2. **Gespeicherte Schlussfolgerungen lösen sich von ihrer Grundlage:** Man
-   erinnert sich an das Fazit, nicht daran, worauf es beruhte. Ändern sich die
-   Daten, bleibt das Fazit stehen.
-3. **Innere Stimmigkeit statt äußerer Prüfung:** Ein System, das neues Wissen
-   nur gegen eigenes Wissen prüft, kann sich in ein geschlossenes, falsches
-   Weltbild hineinlernen (Echokammer).
+Today's models have three structural weaknesses that larger context windows
+do not fix:
 
-## Positionierung
+1. **Retrieval through text:** the model turns its information need into a
+   search query, gets text snippets back and has to reinterpret them. Each
+   translation loses something.
+2. **Stored conclusions detach from their basis:** you remember the
+   conclusion, not what it rested on. When the data changes, the conclusion
+   stays.
+3. **Internal coherence instead of external checks:** a system that only
+   checks new knowledge against its own knowledge can learn its way into a
+   closed, wrong world view (echo chamber).
 
-Der Gedächtnis-Mechanismus allein ist nicht neu: Unveränderliche Historie,
-Herkunft, kaskadierende Invalidierung und Prüfung vor Übernahme werden 2026
-intensiv erforscht (siehe `docs/prior-art.md`). Dieses Projekt zielt auf das,
-was dort fehlt: einen nachvollziehbaren **Wissenspool aus Rohbeobachtungen**
-mit Prüfung der **Unabhängigkeit von Belegen**. Agentengedächtnis ist eine
-Anwendung darauf, nicht der Kern.
-
-## Kernidee
+## Core idea
 
 ```
-  L3  Live       Ableitung zur Anfragezeit, nicht gespeichert
-  L2  Aussagen   abgeleitet, versioniert, mit Evidenz und Bedingungen   ┐ beliebig
-  L1  Aussagen   abgeleitet aus L0 (und L1)                             ┘ viele Schichten
-  L0  Log        Beobachtungen: Messungen, Quellen, Experimente,
-                 Episoden, menschliche Urteile – nur anhängen
+  L3  Live       derived at query time, not stored
+  L2  Claims     derived, versioned, with evidence and conditions   ┐ any number
+  L1  Claims     derived from L0 (and L1)                           ┘ of layers
+  L0  Log        observations: measurements, sources, experiments,
+                 episodes, human judgements – append only
 ```
 
-- Kanten zwischen den Schichten bilden einen **Abhängigkeitsgraphen**.
-- Neue oder zurückgezogene Beobachtungen lösen **Ereignisse** aus; nur
-  abhängige Aussagen werden neu berechnet (Event Sourcing + Truth Maintenance).
-- Neue Daten ohne bestehende Kante erreichen die zuständigen Ableiter über
-  **Abonnements auf eine Ontologie**; ein **Gärtner** findet fehlende Kanten.
-- Gespeichert werden **Aussagen mit Evidenz**, keine Wahrheiten:
-  "X gilt unter Bedingung Z, gestützt durch Y, widersprochen von W".
-  Widersprüche bleiben sichtbar (`contested`).
-- Modelle lesen über **MCP mit typisierten Abfragen**; ein latenter Index je
-  Modell ist ein wegwerfbarer Cache.
-- Modelle schreiben nur **Vorschläge**, die automatische Prüfungen durchlaufen.
+- Edges between layers form a **dependency graph**. New or retracted
+  observations trigger **events**; only dependent claims are recomputed
+  (event sourcing + truth maintenance), and unchanged results stop the wave
+  early.
+- New data without an existing edge reaches the right derivers through
+  **subscriptions on an ontology**; new derivers are **rolled out** over
+  existing data, first in shadow mode.
+- Stored are **claims with evidence**, not truths: "X holds under condition
+  Z, supported by Y, contradicted by W". Contradictions stay visible
+  (`contested`); at query time a **named, versioned decision rule** picks an
+  answer and says so.
+- **Independent lineages** are counted, not just sources: ten copies of one
+  dataset are one lineage.
+- Models read through **MCP with typed queries**. During a recomputation
+  wave they read from the last consistent release. What an agent read is
+  recorded, so its episode is flagged when that knowledge changes.
+- Models only write **proposals** that pass automatic checks.
+- **Scopes** (`public → org → project/user`), row-level security, and
+  erasure per person that also removes derived content.
 
-Das Muster stammt aus der Praxis einer Wetterdatenplattform (Rohdaten im
-Object Store, Schichten darüber, Listener rechnen bei neuen Daten nach oben
-durch, oberste Schicht live je Anfrage) und überträgt es auf Wissen.
+The pattern comes from a weather data platform (raw data in an object store,
+layers on top, listeners recompute upwards on new data, top layer live per
+request) and carries it over to knowledge.
 
-## Inhalt
+## Positioning
 
-| Pfad | Inhalt |
+The memory mechanism alone is not new: immutable history, provenance,
+cascading invalidation and checks before acceptance are researched
+intensively in 2026 (see [`docs/prior-art.md`](docs/prior-art.md)). This
+project adds what is missing there: a traceable **knowledge pool built on
+raw observations**, with checks on the **independence of evidence**, and
+agent memory and world knowledge in one model.
+
+## Testbeds
+
+### Domain 1: Wikidata – European capitals (done, M1–M5)
+
+Ten years of Wikidata edit history (2016–2026) for population, area,
+country, head of government and elevation of the 49 European capitals:
+7,292 observations, replayed month by month in 120 steps. Five derivers
+build 1,445 claims up to three layers deep (population → series → growth
+rate; density; ranking per year).
+
+![Summary tiles](docs/img/testbed-wikidata/tiles.png)
+
+Results ([`testbed/results/`](testbed/results), [`docs/journal.md`](docs/journal.md)):
+
+- Every one of the 120 steps is **identical to a full recomputation**;
+  every claim has a root in L0; 2,400 of 2,400 sampled values match the
+  cached Wikidata revisions.
+- Median 131 ms per monthly step, max 2.2 s (a mass edit in June 2018),
+  on one Postgres instance without a graph database or queue.
+- Five fault scenarios (vandalism and revert, retracting a whole source,
+  contradiction, new subscription, new deriver version in shadow mode)
+  behave as expected.
+- MCP server: 10 of 10 acceptance questions answered with revision IDs
+  matching the provenance graph; reading as a restricted role.
+
+| | |
 |---|---|
-| `docs/architecture.md` | Schichten, Gedächtnisarten, Abläufe, Komponenten |
-| `docs/adr/` | Architekturentscheidungen |
-| `docs/mcp-interface.md` | Werkzeugschnittstelle für Modelle |
-| `docs/validation.md` | Was sich automatisch prüfen lässt und was nicht |
-| `docs/prior-art.md` | Bestehende Ansätze, was übernommen wird, Positionierung |
-| `docs/use-cases.md` | Mögliche Pilotdomänen |
-| `docs/open-questions.md` | Offene Entscheidungen |
-| `schema/` | Postgres-DDL und Funktionen (getestet mit Postgres 16) |
-| `examples/` | Durchgespielte Szenarien als SQL |
+| ![Observations per month](docs/img/testbed-wikidata/observations-per-month.png) | ![City by year](docs/img/testbed-wikidata/city-by-year.png) |
 
-## Schnelltest
+**Provenance strands** – one row per Wikidata statement; corrections
+supersede their predecessor, removals become retractions:
 
-```bash
-./scripts/test.sh lm_test
-```
+![Provenance strands for Vienna's population](docs/img/testbed-wikidata/provenance-strands.png)
+
+**Contested claim** – Vienna's elevation: a referenced value (198 m) and an
+unreferenced one (151 m) from different lineages:
+
+![Contested claim](docs/img/testbed-wikidata/provenance-tree-contested.png)
+
+The view is a single local HTML file generated from the database
+(`make viz`, source [`testbed/viz.py`](testbed/viz.py)).
+
+### Domain 2: software security (OSV) – planned (M7)
+
+### Domain 3: science with retractions (OpenAlex + Retraction Watch) – planned (M8)
 
 ## Status
 
-Konzeptentwurf. Pilotdomäne noch nicht gewählt. Annahmen sind im Text als
-**Annahme** markiert.
+As of 2026-12-01: milestones M0–M5 done (core schema, Wikidata testbed,
+replay, MCP server with read sets, fault scenarios, value contracts,
+decision rules, gating, rollout, erasure). Next: **M6, the cascade
+ablation** – does automatic recomputation actually reduce stale answers
+by a model? See [`docs/roadmap.md`](docs/roadmap.md). Assumptions are marked
+as **Assumption** in the text.
+
+## Contents
+
+| Path | Contents |
+|---|---|
+| [`docs/architecture.md`](docs/architecture.md) | Layers, memory types, flows, components |
+| [`docs/adr/`](docs/adr) | Architecture decision records |
+| [`docs/mcp-interface.md`](docs/mcp-interface.md) | Tool interface for models |
+| [`docs/validation.md`](docs/validation.md) | What can and cannot be checked automatically |
+| [`docs/prior-art.md`](docs/prior-art.md), [`docs/research/`](docs/research) | Existing approaches, what is adopted |
+| [`docs/testbed-plan.md`](docs/testbed-plan.md) | Testbeds, known weaknesses, countermeasures |
+| [`docs/roadmap.md`](docs/roadmap.md), [`docs/journal.md`](docs/journal.md) | Plan and log of what was done and found |
+| [`docs/open-questions.md`](docs/open-questions.md) | Open and decided questions |
+| `schema/` | Postgres DDL and functions (Postgres 16), one file per change |
+| `examples/` | Scenarios as SQL with assertions (= tests) |
+| `testbed/` | Wikidata testbed: fetch, load, derivers, worker, replay, MCP server |
+
+## Quick start
+
+```bash
+brew services run postgresql@16
+./scripts/test.sh lm_test     # schema + examples into a fresh DB, aborts on any failure
+make test                     # plus Python unit tests
+```
+
+Testbed commands: see [`CLAUDE.md`](CLAUDE.md).

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Testbed-Ansicht</title>
+<title>Testbed view</title>
 <style>
 :root {
   color-scheme: light;
@@ -83,52 +83,52 @@ details summary { cursor: pointer; color: var(--text-secondary); margin-top: 8px
 </head>
 <body>
 <main>
-  <h1>layered-memory – Testbed Wikidata</h1>
-  <p class="lead">Stufe 1: L0 (Beobachtungen). Jede Wikidata-Änderung an Einwohnerzahl, Fläche, Staat,
-    Regierungschef oder Höhe der 49 europäischen Hauptstädte ist eine Beobachtung.
-    Korrekturen überholen ihre Vorgängerin, Entfernungen werden zu Rückzügen.</p>
+  <h1>layered-memory – Wikidata testbed</h1>
+  <p class="lead">Stage 1: L0 (observations). Every Wikidata edit to population, area, country,
+    head of government or elevation of the 49 European capitals is an observation.
+    Corrections supersede their predecessor, removals become retractions.</p>
   <div class="tiles" id="tiles"></div>
 
   <section>
-    <h2>Beobachtungen je Monat</h2>
-    <p class="note">Gestapelt nach Eigenschaft. Ausgangszustand (Okt./Nov. 2016) ausgeblendet, weil er
-      alle Werte vor Fensterbeginn auf einmal enthält.</p>
+    <h2>Observations per month</h2>
+    <p class="note">Stacked by property. The baseline (Oct/Nov 2016) is hidden because it
+      contains every value from before the window at once.</p>
     <div class="row"><div class="legend" id="lg-month"></div>
-      <label><input type="checkbox" id="show-base"> Ausgangszustand zeigen</label></div>
+      <label><input type="checkbox" id="show-base"> show baseline</label></div>
     <div class="scroll"><svg id="months" height="240"></svg></div>
-    <details><summary>Als Tabelle (je Jahr)</summary><div class="scroll" id="tbl-year"></div></details>
+    <details><summary>As table (per year)</summary><div class="scroll" id="tbl-year"></div></details>
   </section>
 
   <section>
-    <h2>Stadt × Jahr</h2>
-    <p class="note">Anzahl Beobachtungen. Zelle anklicken öffnet die Herkunftsstränge der Stadt.</p>
-    <div class="row"><label>Eigenschaft <select id="hm-prop"></select></label>
-      <label>Sortierung <select id="hm-sort"><option value="n">nach Anzahl</option>
-        <option value="a">alphabetisch</option></select></label></div>
+    <h2>City × year</h2>
+    <p class="note">Number of observations. Click a cell to open the city's provenance strands.</p>
+    <div class="row"><label>Property <select id="hm-prop"></select></label>
+      <label>Sort <select id="hm-sort"><option value="n">by count</option>
+        <option value="a">alphabetical</option></select></label></div>
     <div class="scroll"><svg id="heat"></svg></div>
   </section>
 
   <section id="detail">
-    <h2 id="d-title">Herkunftsstränge</h2>
-    <p class="note">Eine Zeile je Wikidata-Statement. Punkte sind Beobachtungen zum Revisionszeitpunkt,
-      Linien verbinden eine Beobachtung mit der, die sie überholt. Rechts der zuletzt gültige Wert,
-      der Stichtag (P585) und die Herkunftslinie.</p>
+    <h2 id="d-title">Provenance strands</h2>
+    <p class="note">One row per Wikidata statement. Dots are observations at revision time,
+      lines connect an observation to the one superseding it. Right: last valid value,
+      point in time (P585) and lineage.</p>
     <div class="row">
-      <label>Stadt <select id="d-city"></select></label>
-      <label>Eigenschaft <select id="d-prop"></select></label>
-      <label><input type="checkbox" id="d-onlycur"> nur Statements mit aktuellem Wert</label>
+      <label>City <select id="d-city"></select></label>
+      <label>Property <select id="d-prop"></select></label>
+      <label><input type="checkbox" id="d-onlycur"> only statements with a current value</label>
     </div>
     <div class="legend" id="lg-detail"></div>
     <div class="scroll"><svg id="lanes"></svg></div>
   </section>
 
   <section id="tree">
-    <h2 id="t-title">Herkunftsbaum</h2>
-    <p class="note">Stufe 2: eine abgeleitete Aussage (rechts) und alles, worauf sie beruht, Schicht für
-      Schicht bis zu den Wikidata-Beobachtungen in L0 (links). Aussage anklicken macht sie zur Wurzel.</p>
+    <h2 id="t-title">Provenance tree</h2>
+    <p class="note">Stage 2: a derived claim (right) and everything it rests on, layer by
+      layer down to the Wikidata observations in L0 (left). Click a claim to make it the root.</p>
     <div class="row">
-      <label>Stadt <select id="t-city"></select></label>
-      <label>Aussage <select id="t-claim"></select></label>
+      <label>City <select id="t-city"></select></label>
+      <label>Claim <select id="t-claim"></select></label>
     </div>
     <div class="legend" id="lg-tree"></div>
     <p class="note" id="t-stats"></p>
@@ -140,9 +140,9 @@ details summary { cursor: pointer; color: var(--text-secondary); margin-top: 8px
 const DATA = /*__DATA__*/null;
 const LABELS = DATA.labels || {};
 const PROPS = [
-  ["population", "Einwohnerzahl", "--s1"], ["country", "Staat", "--s2"],
-  ["head_of_government", "Regierungschef", "--s3"], ["area", "Fläche", "--s4"],
-  ["elevation", "Höhe", "--s5"]];
+  ["population", "Population", "--s1"], ["country", "Country", "--s2"],
+  ["head_of_government", "Head of government", "--s3"], ["area", "Area", "--s4"],
+  ["elevation", "Elevation", "--s5"]];
 const PNAME = Object.fromEntries(PROPS.map(p => [p[0], p[1]]));
 const obs = DATA.observations;
 const byId = new Map(obs.map(o => [o.id, o]));
@@ -151,8 +151,8 @@ const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };
-const fmt = n => n.toLocaleString("de-AT");
-// Alle Werte stammen aus Wikidata (fremde Daten): vor innerHTML escapen.
+const fmt = n => n.toLocaleString("en-GB");
+// All values come from Wikidata (third-party data): escape before innerHTML.
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const name = q => LABELS[q] || q;
 const tip = document.getElementById("tip");
@@ -161,18 +161,18 @@ function showTip(ev, html) { tip.innerHTML = html; tip.style.display = "block";
   const y = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8);
   tip.style.left = x + "px"; tip.style.top = y + "px"; }
 const hideTip = () => tip.style.display = "none";
-const dateDE = s => s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4);
+const dateISO = s => s.slice(0, 10);
 
-// --- Kacheln -------------------------------------------------------------
+// --- Tiles -------------------------------------------------------------
 (function tiles() {
   const src = obs.filter(o => o.k === "s");
   const cur = src.filter(o => o.cur).length;
   const lin = new Set(obs.map(o => o.l)).size;
   const unref = obs.filter(o => o.l === "wikidata:unreferenced").length;
-  const t = [[fmt(obs.length), "Beobachtungen"], [fmt(obs.filter(o => o.k === "r").length), "davon Rückzüge"],
-    [fmt(cur), "aktuell gültige Werte"], [fmt(lin), "Herkunftslinien"],
-    [Math.round(100 * unref / obs.length) + " %", "ohne Referenz (eine Linie)"],
-    [String(new Set(obs.map(o => o.e)).size), "Städte"]];
+  const t = [[fmt(obs.length), "observations"], [fmt(obs.filter(o => o.k === "r").length), "of which retractions"],
+    [fmt(cur), "currently valid values"], [fmt(lin), "lineages"],
+    [Math.round(100 * unref / obs.length) + " %", "unreferenced (one lineage)"],
+    [String(new Set(obs.map(o => o.e)).size), "cities"]];
   document.getElementById("tiles").innerHTML =
     t.map(([n, d]) => `<div class="tile"><div class="n">${n}</div><div class="d">${d}</div></div>`).join("");
 })();
@@ -182,7 +182,7 @@ function legend(id, items) {
     `<span class="${cls || ""}" style="--c:var(${c})">${label}</span>`).join("");
 }
 
-// --- Monatsbalken --------------------------------------------------------
+// --- Monthly bars --------------------------------------------------------
 function drawMonths() {
   const showBase = document.getElementById("show-base").checked;
   const months = []; for (let y = 2016; y <= 2026; y++) for (let m = 1; m <= 12; m++) {
@@ -210,14 +210,14 @@ function drawMonths() {
     hit.addEventListener("mousemove", ev => { const c = cnt.get(k);
       showTip(ev, `<b>${k.slice(5)}/${k.slice(0, 4)}</b><br>` + PROPS.map(([p, n]) =>
         `<span class="k">${n}:</span> ${fmt(c[p])}`).join("<br>") +
-        `<br><b>Summe ${fmt(Object.values(c).reduce((a, b) => a + b, 0))}</b>`); });
+        `<br><b>Total ${fmt(Object.values(c).reduce((a, b) => a + b, 0))}</b>`); });
     hit.addEventListener("mouseleave", hideTip);
   });
-  // Tabelle je Jahr
+  // Table per year
   const years = [...new Set(months.map(k => k.slice(0, 4)))];
   const rows = years.map(yv => [yv, ...PROPS.map(([p]) => months.filter(k => k.startsWith(yv))
     .reduce((a, k) => a + cnt.get(k)[p], 0))]);
-  document.getElementById("tbl-year").innerHTML = `<table><tr><th>Jahr</th>${PROPS.map(p => `<th>${p[1]}</th>`).join("")}</tr>` +
+  document.getElementById("tbl-year").innerHTML = `<table><tr><th>Year</th>${PROPS.map(p => `<th>${p[1]}</th>`).join("")}</tr>` +
     rows.map(r => `<tr>${r.map((v, i) => `<td>${i ? fmt(v) : v}</td>`).join("")}</tr>`).join("") + "</table>";
 }
 
@@ -229,12 +229,12 @@ function drawHeat() {
   const cnt = new Map(cities.map(c => [c, Object.fromEntries(years.map(y => [y, 0]))]));
   obs.forEach(o => { if (prop !== "all" && o.t !== prop) return; cnt.get(o.e)[o.at.slice(0, 4)]++; });
   const tot = c => Object.values(cnt.get(c)).reduce((a, b) => a + b, 0);
-  cities.sort(sort === "n" ? (a, b) => tot(b) - tot(a) : (a, b) => name(a).localeCompare(name(b), "de"));
+  cities.sort(sort === "n" ? (a, b) => tot(b) - tot(a) : (a, b) => name(a).localeCompare(name(b), "en"));
   const svg = document.getElementById("heat"); svg.innerHTML = "";
   const L = 130, cw = 46, ch = 16, T = 18;
   svg.setAttribute("width", L + years.length * cw + 60); svg.setAttribute("height", T + cities.length * ch + 4);
   years.forEach((y, j) => el("text", { x: L + j * cw + cw / 2, y: 12, "text-anchor": "middle" }, svg).textContent = y);
-  el("text", { x: L + years.length * cw + 8, y: 12 }, svg).textContent = "Summe";
+  el("text", { x: L + years.length * cw + 8, y: 12 }, svg).textContent = "Total";
   const max = Math.max(1, ...cities.flatMap(c => years.map(y => cnt.get(c)[y])));
   const bucket = v => v === 0 ? "--seq-0" : `--seq-${Math.min(7, 1 + Math.floor(6.999 * Math.log(v) / Math.log(max + 1)))}`;
   cities.forEach((c, i) => {
@@ -243,7 +243,7 @@ function drawHeat() {
     years.forEach((y, j) => { const v = cnt.get(c)[y];
       const r = el("rect", { x: L + j * cw + 1, y: yy + 1, width: cw - 2, height: ch - 2, rx: 2,
         fill: `var(${bucket(v)})`, class: "hm-cell" }, svg);
-      r.addEventListener("mousemove", ev => showTip(ev, `<b>${esc(name(c))}</b> ${y}<br>${fmt(v)} Beobachtungen` +
+      r.addEventListener("mousemove", ev => showTip(ev, `<b>${esc(name(c))}</b> ${y}<br>${fmt(v)} observations` +
         (prop === "all" ? "" : ` (${PNAME[prop]})`)));
       r.addEventListener("mouseleave", hideTip);
       r.addEventListener("click", () => { selectCity(c, prop === "all" ? null : prop); });
@@ -252,15 +252,15 @@ function drawHeat() {
   });
 }
 
-// --- Herkunftsstränge ----------------------------------------------------
-function chainHead(o) { // erste Beobachtung des Strangs
+// --- Provenance strands ----------------------------------------------------
+function chainHead(o) { // first observation of the strand
   while (o.sup && byId.has(o.sup)) o = byId.get(o.sup); return o; }
 function drawLanes() {
   const city = document.getElementById("d-city").value, prop = document.getElementById("d-prop").value;
   const onlyCur = document.getElementById("d-onlycur").checked;
-  document.getElementById("d-title").textContent = `Herkunftsstränge – ${name(city)}, ${PNAME[prop]}`;
+  document.getElementById("d-title").textContent = `Provenance strands – ${name(city)}, ${PNAME[prop]}`;
   const sel = obs.filter(o => o.e === city && o.t === prop);
-  const lanes = new Map(); // nach Statement
+  const lanes = new Map(); // per statement
   sel.forEach(o => { if (!lanes.has(o.sid)) lanes.set(o.sid, []); lanes.get(o.sid).push(o); });
   let list = [...lanes.values()].map(l => { const last = l[l.length - 1];
     const lastSrc = [...l].reverse().find(o => o.k === "s");
@@ -278,8 +278,8 @@ function drawLanes() {
   for (let y = 2017; y <= 2026; y++) { const xx = x(`${y}-01-01`);
     el("line", { x1: xx, x2: xx, y1: T - 4, y2: H - 4 }, g);
     el("text", { x: xx + 2, y: 12 }, svg).textContent = y; }
-  el("text", { x: W - R + 12, y: 12 }, svg).textContent = "letzter Wert · Stichtag · Linie";
-  if (!list.length) { el("text", { x: L, y: T + 14 }, svg).textContent = "keine Beobachtungen"; return; }
+  el("text", { x: W - R + 12, y: 12 }, svg).textContent = "last value · point in time · lineage";
+  if (!list.length) { el("text", { x: L, y: T + 14 }, svg).textContent = "no observations"; return; }
   list.forEach((s, i) => {
     const yy = T + i * lh + lh / 2;
     s.l.forEach(o => { if (o.sup && byId.has(o.sup)) { const p = byId.get(o.sup);
@@ -296,17 +296,17 @@ function drawLanes() {
       }
       const hit = el("circle", { cx: x(o.at), cy: yy, r: 8, fill: "transparent" }, svg);
       hit.addEventListener("mousemove", ev => showTip(ev,
-        `<b>${o.k === "r" ? "Rückzug" : o.cur ? "aktuell" : "überholt"}</b> · ${dateDE(o.at)}${o.b ? " (Ausgangszustand)" : ""}<br>` +
-        (o.k === "s" ? `<span class="k">Wert:</span> ${o.v === null ? "–" : esc((prop === "country" || prop === "head_of_government") ? name(o.v) + " (" + o.v + ")" : o.v)}<br>` : "") +
-        `<span class="k">Stichtag:</span> ${esc(o.pit || "–")}<br><span class="k">Rang:</span> ${esc(o.rank)}<br>` +
-        `<span class="k">Linie:</span> ${esc(o.l)}<br><span class="k">Revision:</span> ${esc(o.rev)}<br>` +
+        `<b>${o.k === "r" ? "retraction" : o.cur ? "current" : "superseded"}</b> · ${dateISO(o.at)}${o.b ? " (baseline)" : ""}<br>` +
+        (o.k === "s" ? `<span class="k">Value:</span> ${o.v === null ? "–" : esc((prop === "country" || prop === "head_of_government") ? name(o.v) + " (" + o.v + ")" : o.v)}<br>` : "") +
+        `<span class="k">Point in time:</span> ${esc(o.pit || "–")}<br><span class="k">Rank:</span> ${esc(o.rank)}<br>` +
+        `<span class="k">Lineage:</span> ${esc(o.l)}<br><span class="k">Revision:</span> ${esc(o.rev)}<br>` +
         `<span class="k">Statement:</span> ${esc(String(o.sid).split("$").pop().slice(0, 8))}…`));
       hit.addEventListener("mouseleave", hideTip);
     });
     const ls = s.lastSrc;
     const val = !ls ? "–" : (prop === "country" || prop === "head_of_government") ? name(ls.v) : (ls.v || "–");
     const txt = el("text", { x: W - R + 12, y: yy + 4, class: s.cur ? "lbl" : "" }, svg);
-    txt.textContent = `${val}${s.cur ? "" : " (weg)"} · ${(ls && ls.pit) || "–"} · ${(ls || s.last).l}`;
+    txt.textContent = `${val}${s.cur ? "" : " (gone)"} · ${(ls && ls.pit) || "–"} · ${(ls || s.last).l}`;
   });
 }
 function selectCity(c, prop) {
@@ -315,18 +315,18 @@ function selectCity(c, prop) {
   drawLanes(); document.getElementById("detail").scrollIntoView({ behavior: "smooth" });
 }
 
-// --- Herkunftsbaum (Stufe 2) ---------------------------------------------
+// --- Provenance tree (stage 2) ---------------------------------------------
 const CLAIMS = DATA.claims || [], EDGES = DATA.edges || [];
 const claimById = new Map(CLAIMS.map(c => [c.id, c]));
 const inputsOf = new Map();
 EDGES.forEach(([cv, inp, isObs, role]) => { if (!inputsOf.has(cv)) inputsOf.set(cv, []);
   inputsOf.get(cv).push({ id: inp, obs: !!isObs, role }); });
-const TERM_DE = { population: "Einwohnerzahl", area: "Fläche", elevation: "Höhe", country: "Staat",
-  head_of_government: "Regierungschef", population_series: "Einwohner-Zeitreihe",
-  population_density: "Bevölkerungsdichte", population_growth: "Wachstum (CAGR)",
-  population_ranking: "Rangliste" };
+const TERM_DE = { population: "Population", area: "Area", elevation: "Elevation", country: "Country",
+  head_of_government: "Head of government", population_series: "Population series",
+  population_density: "Population density", population_growth: "Growth (CAGR)",
+  population_ranking: "Ranking" };
 const ROLE_C = { derived_from: "--muted", supports: "--s3", contradicts: "--s2", condition: "--s4" };
-const num = (x, d = 0) => Number(x).toLocaleString("de-AT", { maximumFractionDigits: d });
+const num = (x, d = 0) => Number(x).toLocaleString("en-GB", { maximumFractionDigits: d });
 function claimText(c) {
   const v = c.v, pit = c.c && (c.c.point_in_time || c.c.year);
   let val;
@@ -335,14 +335,14 @@ function claimText(c) {
     case "area": val = num(v.amount, 2) + " km²"; break;
     case "elevation": val = num(v.amount, 1) + " m"; break;
     case "country": case "head_of_government": val = name(v.item); break;
-    case "population_series": { const p = v.points; val = `${p.length} Punkte, ${p[0][0]}–${p[p.length - 1][0]}`; break; }
+    case "population_series": { const p = v.points; val = `${p.length} points, ${p[0][0]}–${p[p.length - 1][0]}`; break; }
     case "population_density": val = num(v.per_km2, 1) + " /km² (" + v.population_point_in_time + ")"; break;
-    case "population_growth": val = num(v.cagr * 100, 2) + " %/Jahr (" + v.from + "–" + v.to + ")"; break;
-    case "population_ranking": val = `1. ${name(v.ranking[0][0])}, ${v.ranking.length} Städte`; break;
+    case "population_growth": val = num(v.cagr * 100, 2) + " %/year (" + v.from + "–" + v.to + ")"; break;
+    case "population_ranking": val = `1. ${name(v.ranking[0][0])}, ${v.ranking.length} cities`; break;
     default: val = JSON.stringify(v);
   }
   return { title: (TERM_DE[c.t] || c.t) + (pit ? " " + pit : "") + (c.t === "population_ranking" ? "" : " · " + name(c.s)),
-           val: val + (c.st === "contested" ? " · umstritten" : "") };
+           val: val + (c.st === "contested" ? " · contested" : "") };
 }
 function levelOf(id, isObs, memo) {
   if (isObs) return 0; if (memo.has(id)) return memo.get(id);
@@ -363,7 +363,7 @@ function fillTreeClaims() {
 function drawTree(rootId) {
   const root = claimById.get(rootId); if (!root) return;
   document.getElementById("t-claim").value = rootId;
-  // Teilgraph einsammeln
+  // collect subgraph
   const nodes = new Map(), edges = [], memo = new Map();
   (function walk(id, isObs) {
     if (nodes.has(id)) return; nodes.set(id, { id, obs: isObs, level: levelOf(id, isObs, memo) });
@@ -373,18 +373,18 @@ function drawTree(rootId) {
   const maxL = Math.max(...[...nodes.values()].map(n => n.level));
   const cols = Array.from({ length: maxL + 1 }, () => []);
   nodes.forEach(n => cols[n.level].push(n));
-  // Reihenfolge: nach Stichtag/Subjekt, damit Kanten wenig kreuzen
+  // order by point in time/subject so edges cross less
   const sortKey = n => n.obs ? (byId.get(n.id) || {}).pit || "" : JSON.stringify((claimById.get(n.id) || {}).c || "") + (claimById.get(n.id) || {}).s;
   cols.forEach(c => c.sort((a, b) => String(sortKey(b)).localeCompare(String(sortKey(a)))));
-  const NW = 230, NH = 34, GX = 70, GY = 8, T = 24;
+  const NW = 230, NH = 34, GX = 56, GY = 8, T = 24;
   const H = T + Math.max(...cols.map(c => c.length)) * (NH + GY) + 16;
-  const W = 16 + cols.length * (NW + GX);
+  const W = 16 + cols.length * NW + (cols.length - 1) * GX + 4;
   const svg = document.getElementById("treesvg"); svg.innerHTML = "";
   svg.setAttribute("width", W); svg.setAttribute("height", H);
   const pos = new Map();
   cols.forEach((c, li) => {
     const x = 8 + li * (NW + GX), off = (H - T - c.length * (NH + GY)) / 2;
-    el("text", { x, y: 14 }, svg).textContent = li === 0 ? "L0 · Beobachtungen" : `L${li} · Aussagen`;
+    el("text", { x, y: 14 }, svg).textContent = li === 0 ? "L0 · observations" : `L${li} · claims`;
     c.forEach((n, i) => pos.set(n.id, { x, y: T + Math.max(0, off) + i * (NH + GY) }));
   });
   edges.forEach(e => { const a = pos.get(e.from), b = pos.get(e.to); if (!a || !b) return;
@@ -402,16 +402,16 @@ function drawTree(rootId) {
       nObs++; const o = byId.get(n.id);
       if (o) { lineages.add(o.l);
         t1 = `Rev. ${o.rev} · ${o.at.slice(0, 10)}`; t2 = `${o.v ?? "–"} · ${o.l}`;
-        tipHtml = `<b>Beobachtung</b> (${o.k === "r" ? "Rückzug" : o.cur ? "aktuell" : "überholt"})<br>` +
-          `<span class="k">Wert:</span> ${esc(o.v ?? "–")}<br><span class="k">Stichtag:</span> ${esc(o.pit || "–")}<br>` +
-          `<span class="k">Rang:</span> ${esc(o.rank)}<br><span class="k">Linie:</span> ${esc(o.l)}<br>` +
-          `<span class="k">Revision:</span> ${esc(o.rev)} · ${esc(dateDE(o.at))}`;
-      } else { t1 = "Beobachtung"; t2 = n.id.slice(0, 8); tipHtml = esc(n.id); }
+        tipHtml = `<b>Observation</b> (${o.k === "r" ? "retraction" : o.cur ? "current" : "superseded"})<br>` +
+          `<span class="k">Value:</span> ${esc(o.v ?? "–")}<br><span class="k">Point in time:</span> ${esc(o.pit || "–")}<br>` +
+          `<span class="k">Rank:</span> ${esc(o.rank)}<br><span class="k">Lineage:</span> ${esc(o.l)}<br>` +
+          `<span class="k">Revision:</span> ${esc(o.rev)} · ${esc(dateISO(o.at))}`;
+      } else { t1 = "Observation"; t2 = n.id.slice(0, 8); tipHtml = esc(n.id); }
     } else {
       nClaims++; const c = claimById.get(n.id), t = claimText(c);
       t1 = t.title; t2 = t.val;
       tipHtml = `<b>${esc(t.title)}</b><br>${esc(t.val)}<br><span class="k">Status:</span> ${esc(c.st)} · ` +
-        `<span class="k">Version</span> ${esc(c.ver)} von ${esc(c.n)}<br><span class="k">Eingaben:</span> ` +
+        `<span class="k">Version</span> ${esc(c.ver)} of ${esc(c.n)}<br><span class="k">Inputs:</span> ` +
         `${(inputsOf.get(n.id) || []).length}`;
       g.addEventListener("click", () => drawTree(n.id));
     }
@@ -420,21 +420,21 @@ function drawTree(rootId) {
     g.addEventListener("mousemove", ev => showTip(ev, tipHtml)); g.addEventListener("mouseleave", hideTip);
   });
   const rt = claimText(root);
-  document.getElementById("t-title").textContent = `Herkunftsbaum – ${rt.title}`;
+  document.getElementById("t-title").textContent = `Provenance tree – ${rt.title}`;
   document.getElementById("t-stats").textContent =
-    `${maxL} Schichten über L0 · ${nClaims} Aussagen · ${nObs} Beobachtungen · ${lineages.size} ${lineages.size === 1 ? "Herkunftslinie" : "Herkunftslinien"}` +
-    (lineages.has("wikidata:unreferenced") ? " (davon eine: ohne Referenz)" : "");
+    `${maxL} layers above L0 · ${nClaims} claims · ${nObs} observations · ${lineages.size} ${lineages.size === 1 ? "lineage" : "lineages"}` +
+    (lineages.has("wikidata:unreferenced") ? " (one of them: unreferenced)" : "");
 }
 
-// --- Aufbau --------------------------------------------------------------
+// --- Setup --------------------------------------------------------------
 legend("lg-month", PROPS.map(([, n, c]) => [n, c]));
-legend("lg-detail", [["aktueller Wert", "--s1"], ["überholt", "--s1", "ring"], ["Rückzug (entfernt)", "--s2", "cross"]]);
+legend("lg-detail", [["current value", "--s1"], ["superseded", "--s1", "ring"], ["retraction (removed)", "--s2", "cross"]]);
 const hmProp = document.getElementById("hm-prop");
-hmProp.innerHTML = `<option value="all">alle</option>` + PROPS.map(([p, n]) => `<option value="${p}">${n}</option>`).join("");
+hmProp.innerHTML = `<option value="all">all</option>` + PROPS.map(([p, n]) => `<option value="${p}">${n}</option>`).join("");
 const dProp = document.getElementById("d-prop");
 dProp.innerHTML = PROPS.map(([p, n]) => `<option value="${p}">${n}</option>`).join("");
 const dCity = document.getElementById("d-city");
-dCity.innerHTML = [...new Set(obs.map(o => o.e))].sort((a, b) => name(a).localeCompare(name(b), "de"))
+dCity.innerHTML = [...new Set(obs.map(o => o.e))].sort((a, b) => name(a).localeCompare(name(b), "en"))
   .map(c => `<option value="${esc(c)}">${esc(name(c))}</option>`).join("");
 dCity.value = "Q1741"; if (!dCity.value) dCity.selectedIndex = 0;
 document.getElementById("show-base").addEventListener("change", drawMonths);
@@ -442,7 +442,7 @@ hmProp.addEventListener("change", drawHeat);
 document.getElementById("hm-sort").addEventListener("change", drawHeat);
 [dCity, dProp, document.getElementById("d-onlycur")].forEach(e => e.addEventListener("change", drawLanes));
 addEventListener("resize", () => { drawMonths(); drawLanes(); });
-legend("lg-tree", [["abgeleitet aus", "--muted"], ["stützt", "--s3"], ["widerspricht", "--s2"]]);
+legend("lg-tree", [["derived from", "--muted"], ["supports", "--s3"], ["contradicts", "--s2"]]);
 const tCity = document.getElementById("t-city");
 tCity.innerHTML = dCity.innerHTML; tCity.value = dCity.value;
 const showTree = () => { fillTreeClaims(); const first = document.getElementById("t-claim").value; if (first) drawTree(first); };
