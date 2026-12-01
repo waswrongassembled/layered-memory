@@ -3,7 +3,7 @@ PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash viz
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay viz
 
 test: test-sql test-py
 
@@ -31,6 +31,10 @@ testbed-worker:
 # M2-Abnahme: Absturz mitten in der Welle (legt lm_testbed neu an)
 testbed-crash:
 	PY=$(PY) ./testbed/crash_test.sh
+
+# Phase 5: monatsweise abspielen mit Prüfungen (legt lm_testbed neu an)
+testbed-replay: testbed-db
+	$(PY) testbed/replay.py --db dbname=$(TESTBED_DB)
 
 # Lokale Ansicht als eine HTML-Datei: $(LM_DATA_DIR)/viz/index.html
 viz:

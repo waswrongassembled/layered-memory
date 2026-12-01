@@ -93,6 +93,21 @@ def time_qualifier(qualifiers, prop):
     return None
 
 
+def claim_conditions(obs_conditions):
+    """Bedingung der Aussage aus der Bedingung der Beobachtung.
+
+    Entscheidung zu open-questions #20: Stichtage werden auf das Jahr
+    gekürzt (``2016-01-01`` und ``2016`` sind dieselbe Aussage). Gröbere
+    Genauigkeit als Jahr (``precision`` gesetzt, z. B. Jahrzehnt) bleibt
+    unverändert, damit kein Jahrzehnt als Einzeljahr erscheint.
+    """
+    c = dict(obs_conditions or {})
+    pit = c.get("point_in_time")
+    if pit and "precision" not in c:
+        return {"point_in_time": str(pit)[:4]}
+    return c
+
+
 def year_of(point_in_time):
     try:
         return int(str(point_in_time)[:4])
@@ -308,14 +323,20 @@ class CurrentValue(Deriver):
 
     def targets(self, conn, event_kind, ref_id):
         term, entity, conditions = _observation(conn, ref_id)
-        return [target(term, entity, conditions)]
+        return [target(term, entity, claim_conditions(conditions))]
 
     def gather(self, conn, tgt):
+        c = tgt.conditions_dict
+        if set(c) == {"point_in_time"}:  # Jahr: alle Stichtage dieses Jahres
+            cond_sql = "conditions->>'point_in_time' like %s and not conditions ? 'precision'"
+            cond_arg = c["point_in_time"] + "%"
+        else:
+            cond_sql, cond_arg = "conditions = %s::jsonb", _json(c)
         with conn.cursor() as cur:
-            cur.execute("""select id, lineage_key, observed_at, payload from observations o
-                            where term_id = %s and payload->>'entity' = %s and conditions = %s::jsonb
-                              and kind = 'source' and observation_is_current(o.id)""",
-                        (tgt.term, tgt.subject, _json(tgt.conditions_dict)))
+            cur.execute(f"""select id, lineage_key, observed_at, payload from observations o
+                             where term_id = %s and payload->>'entity' = %s and {cond_sql}
+                               and kind = 'source' and observation_is_current(o.id)""",
+                        (tgt.term, tgt.subject, cond_arg))
             return [{"id": str(r[0]), "lineage_key": r[1], "observed_at": r[2].isoformat(),
                      "payload": r[3]} for r in cur.fetchall()]
 

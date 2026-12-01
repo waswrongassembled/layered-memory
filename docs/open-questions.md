@@ -1,33 +1,45 @@
 # Offene Fragen
 
 1. **Pilotdomäne:** siehe `use-cases.md`.
+    → **Entschieden 01.12.2026:** Testdomänen Wikidata → OSV → OpenAlex + Retraction Watch (Briefing), MemDerive als Benchmark.
 2. **Ontologie:** eigene, bestehende (z. B. Wikidata, Fachontologien) oder
    gemischt? Wer pflegt sie, und wie wird mit Begriffsänderungen umgegangen,
    ohne den Graphen zu zerreißen?
+    → **Entschieden 01.12.2026:** eigene schlanke Begriffe mit Verweis auf externe IDs (z. B. `place.population` ↔ P1082); Umbenennung nur über neuen Begriff + Alias, Abonnements folgen Aliasen. ADR folgt.
 3. **Ableitungslogik:** Welche Ableiter sind Regeln, Berechnungen, Modelle?
    Wie entscheidet ein Ableiter bei widersprüchlichen Daten: gar nicht
    (`contested`), gewichtet nach Unsicherheit oder nach Qualität der Linie?
+    → **Entschieden 01.12.2026:** markieren, nicht gewichten: Systemregel wählt Hauptwert, Widerspruch wird `contested` + Prüfeintrag. Gewichtung nach Linienqualität frühestens mit Daten aus Domäne 3.
 4. **Aufnahme unstrukturierter Quellen:** Nur strukturierte Rohdaten oder auch
    automatische Zerlegung von Texten (Autoformalisierung)? Das zweite ist
    deutlich schwieriger und die größte Verlustquelle.
+    → **Entschieden 01.12.2026:** zunächst nur strukturierte Quellen. Texte frühestens nach M10, dann als Modell-Ableiter über `proposals` mit Pflicht-Evidenz, nie direkt nach L0.
 5. **Granularität von Aussagen:** Wann sind zwei Bedingungen gleich genug, um
    dieselbe Aussage zu sein? Aktuell exakter JSON-Vergleich, das ist zu streng.
+    → **Entschieden 01.12.2026:** Normalisierung der Bedingungen je Begriff, Teil des Wertvertrags je Begriff (mit #14). ADR folgt; erster Fall: Stichtag → Jahr (#20).
 6. **Kosten der Invalidierung:** Ab welcher Graphgröße reicht die rekursive CTE
    nicht mehr? Messen, bevor eine Datalog-Engine eingeführt wird.
+    → **Stand 01.12.2026:** offen, wird über die Engpassmessung beantwortet (Domäne 1: max. Tiefe 3, kein Engpass bei der CTE; synthetische Vervielfachung steht aus).
 7. **Konfidenz-Kalibrierung:** Gegen welche Prüfdaten werden Modell-Ableiter
    kalibriert?
+    → **Entschieden 01.12.2026:** Retraction Watch als Prüfmenge für den Modell-Ableiter in Domäne 3; Kalibrierung per Zuverlässigkeitsdiagramm, festlegen vor M8.
 8. **Latenter Index:** Welches Embedding-Modell, und lohnt Stufe 2 gegenüber
    typisierten Abfragen überhaupt? Erst nach Messung entscheiden.
+    → **Entschieden 01.12.2026:** erst messen, ab M4: MCP zunächst nur typisiert; Embeddings nur, wenn Fragen aus `testbed/questions.md` typisiert nicht beantwortbar sind; lokales Modell bevorzugt (DSGVO).
 9. **Konsolidierung in Gewichte:** Bewusst außen vor. Falls später: nur aus
    Aussagen mit ausreichender unabhängiger Evidenz, nie aus `user`-Scopes.
+    → **Stand 01.12.2026:** unverändert außen vor.
 10. **Löschung:** Granularität der Datenschlüssel bei Episoden mit mehreren
     Personen.
+    → **Entschieden 01.12.2026:** ein Datenschlüssel je betroffener Person; Episoden mit mehreren Personen je Person verschlüsselt. Löschung löst die normale Invalidierung aus, abgeleitete Aussagen werden neu berechnet oder zurückgezogen (schließt Review A3). ADR vor Domäne 2.
 11. **Scope-Vererbung:** starre Regel „Kanten nur nach oben“ (ADR-0008) oder
     Schnittmenge der Quell-Scopes wie bei MAP-Graph? Letzteres ist flexibler,
     aber schwerer zu prüfen.
+    → **Entschieden 01.12.2026:** starre Regel nach ADR-0008 bleibt; Wechsel nur bei konkretem Anwendungsfall.
 12. **Feinere Invalidierung:** Vor `stale` prüfen, ob eine Aussage über einen
     anderen, nicht betroffenen Pfad noch gestützt ist (vgl. Dependency-Guided
     Rollback Repair). Spart Neuberechnungen, macht die Invalidierung teurer.
+    → **Entschieden 01.12.2026:** zurückgestellt; in Domäne 1 kein Bedarf (max. Tiefe 3, Median 145 ms je Monat). Neu bewerten bei OSV.
 13. **Nutzen der Kaskade messen:** PACMI fand bei kleiner Gedächtnisgröße
     keinen signifikanten Effekt auf Endantworten. Im Testbed explizit prüfen,
     ab welcher Größe und Tiefe die Kaskade die Antworten messbar verbessert.
@@ -36,12 +48,14 @@
     immer im Antwortkontext stand (Erklärung, nicht getestet). Ablation daher zusätzlich danach trennen, ob die
     geänderte Grundlage im Kontext steht; Zielgröße Refresh bei impliziten
     Änderungen (MemDerive).
+    → **Entschieden 01.12.2026:** Ablation mit drei Varianten (Kaskade an; nur L0 + Live-Berechnung; veralteter Stand), getrennt danach, ob die geänderte Grundlage im Modellkontext steht. Zielgröße: Refresh bei impliziten Änderungen (MemDerive).
 14. **Übernahmen aus der Forschung** (Vorarbeit laut `testbed-plan.md`):
     Wertvertrag je Begriff und semantischer Rückzug (StateFuse →
     Schwachstelle 5), Reparatur nach Art des Abhängigen und Gating
     irreversibler Werkzeuge (MemTX → Schwachstellen 6 und 8), gestufte
     Gültigkeitszustände (PACMI). Details und Begründung in
     `docs/research/`; Entscheidung je Übernahme als ADR.
+    → **Entschieden 01.12.2026:** alle vier übernehmen, je als eigenes ADR: Wertvertrag je Begriff zuerst (gebraucht für #5 und Early Cutoff), Reparatur nach Art des Abhängigen mit M5, Gating irreversibler Werkzeuge mit M4, gestufte Gültigkeit danach.
 15. **Abweichungen vom Testbed-Plan (entschieden 01.12.2026):** Phase 1
     ohne `user`/`comment`, Phase 2 `lineage_key` für unbelegte Werte
     `wikidata:unreferenced` (ADR-0013). Kernkorrekturen M0 vor Phase 2
@@ -67,6 +81,7 @@
     - Zeitfenster fest: 01.12.2016 bis 01.12.2026 (in `entities.json`).
     - Datenverzeichnis per `LM_DATA_DIR` außerhalb des Repos, weil das Repo
       in iCloud Drive liegt.
+    → **Entschieden 01.12.2026:** alle Abweichungen bestätigt.
 17. **Abbildung auf L0 in Testbed-Phase 2 (01.12.2026), zur Bestätigung:**
     - Herkunftslinie aus der ersten Referenz nach Vorrang: „stated in“
       (P248) → `wd:<Q>`, „publisher“ (P123) → `wd:<Q>`, URL (P854) → nur
@@ -91,6 +106,7 @@
     - Einheiten nicht normalisiert (Fläche in km², m², ha); das macht
       Phase 3.
     - Treiber `psycopg` 3.3.9.
+    → **Entschieden 01.12.2026:** Regel bleibt; Abgleich derselben Quelle unter zwei Schlüsseln erst, wenn Messungen eine Verfälschung zeigen.
 18. **Regeln der Ableiter in Testbed-Phase 3 (01.12.2026), zur Bestätigung**
     (`testbed/derivers.py`):
     - `current_value` je (Begriff, Stadt, Stichtag): `deprecated` und
@@ -122,6 +138,7 @@
     - `ranking_by_population`: je Jahr ab 2010 (Subjekt
       `capitals:europe`, Bedingung `year`), je Stadt der genaueste Stichtag
       im Jahr. Städte ohne Wert im Jahr fehlen in der Liste.
+    → **Entschieden 01.12.2026:** Regeln bestätigt.
 19. **Befunde aus Testbed-Phase 4 (Worker, 01.12.2026):**
     - Ein Job = eine Transaktion (`claim_jobs` mit Limit 1). Absturz
       zwischen und innerhalb von Jobs: gleicher Endstand
@@ -142,6 +159,7 @@
       Warteschlange. Gesamter Strom: 10.524 Jobs in 126 s (12 ms/Job),
       Worker-Prozess 4 % CPU, also Datenbank. Gegenmaßnahme (erst prüfen,
       dann bereit; Bündelung) gehört zu E1, noch nicht umgesetzt.
+    → **Entschieden 01.12.2026:** (E1) `claim_jobs` beheben, Laufzeitgrenze 5 s je Monatsschritt.
 20. **Doppelte Jahre in Einwohner-Zeitreihen (Befund aus der Ansicht,
     01.12.2026):** Wikidata führt dieselbe Stadt oft mit Stichtag `2016`
     und `2016-01-01` als getrennte Statements, teils mit verschiedenen
@@ -152,3 +170,4 @@
     Stichtage auf Jahr normalisieren (dann `contested` bei Abweichung)
     oder so lassen. Umfang: 26 Paare (Stadt, Jahr) mit mehr als einer
     Einwohner-Aussage.
+    → **Entschieden 01.12.2026:** Stichtage der Aussagen auf das Jahr kürzen (`derivers.claim_conditions`); L0 bleibt unverändert. Ergebnis: 1.445 statt 1.471 Aussagen, 28 statt 12 `contested`, weiterhin verlustfrei.

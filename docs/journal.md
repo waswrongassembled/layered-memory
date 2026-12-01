@@ -264,3 +264,29 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
   Beobachtungen aus 3 Linien, die meisten aus einer Massenbearbeitung
   (Rev. 681482569, 19.05.2018) ohne Referenz.
 - Befund: doppelte Jahre in Zeitreihen (26 Paare), open-questions #20.
+
+## 01.12.2026 – Testbed Phase 5 (Abspielen und Prüfen)
+
+- `testbed/replay.py`: Strom monatsweise (120 Schritte, erster Schritt =
+  Ausgangszustand + Dez. 2016), je Schritt Laden, Worker bis Leerlauf,
+  vier Prüfungen, Zeile in `testbed/results/run-<datum>.csv`.
+- Abweichung vom Plan: Verlustfreiheit nicht gegen eine zweite DB
+  `lm_ref`, sondern gegen eine vollständige Neuberechnung im Speicher
+  (`testbed/reference.py`) mit denselben reinen compute-Funktionen, ohne
+  Jobs/Kaskade. Prüft genau das Inkrementelle (Routing, Invalidierung,
+  Fortschreibung, Worker) und dauert 0,2 s statt ~1 min je Schritt.
+- Abweichung vom Plan: Gegenprobe offline gegen die gecachten
+  Wikidata-Revisionen am Schrittende (20 je Schritt, 2.400 gesamt) statt
+  2.400 API-Anfragen. Prüft Diff → L0 → aktueller Wert gegen den
+  Wikidata-Stand (= Extraktionsprobe Review B7).
+- Lauf 1 (Stichtage wie in Wikidata): alle 120 Schritte verlustfrei, mit
+  L0-Wurzel, Probe 2.400/2.400. 19.397 Jobs, 15.078 Ableiter-Aufrufe,
+  548 Fortschreibungen ohne Aufruf (ADR-0014 greift bei Monatsschritten,
+  anders als beim Laden in einem Stück), 0 Fehler. Median 134 ms/Monat,
+  p95 1,0 s, max 7,9 s (Juni 2018, Wiener Massenbearbeitung, 2.014 Jobs).
+- Gemeinsame Durchsicht von open-questions mit dem Nutzer (Multiple
+  Choice mit Empfehlungen): alle Empfehlungen angenommen, bei #14 alle
+  vier Übernahmen. Entscheidungen direkt in open-questions vermerkt.
+- #20 umgesetzt (Stichtag → Jahr in `derivers.claim_conditions`). Lauf 2:
+  weiterhin alles grün, 1.445 Aussagen, 28 `contested` (vorher 12),
+  552 Fortschreibungen, Median 145 ms, max 7,8 s.

@@ -95,6 +95,19 @@ def claim(cid, subject, amount, pit=None, **extra):
             "value": {"amount": amount, **extra}}
 
 
+class ClaimConditionsTest(unittest.TestCase):
+    def test_truncated_to_year(self):
+        self.assertEqual(d.claim_conditions({"point_in_time": "2016-01-01"}), {"point_in_time": "2016"})
+        self.assertEqual(d.claim_conditions({"point_in_time": "2016"}), {"point_in_time": "2016"})
+
+    def test_coarser_precision_kept(self):
+        c = {"point_in_time": "1950-00-00T00:00:00Z", "precision": 8}
+        self.assertEqual(d.claim_conditions(c), c)
+
+    def test_empty(self):
+        self.assertEqual(d.claim_conditions({}), {})
+
+
 class AggregateTest(unittest.TestCase):
     def test_series_sorted_without_undated(self):
         t = d.target("place.population_series", "Q1")
