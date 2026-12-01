@@ -15,8 +15,10 @@ konsistenten Release vor. Releases gibt es seit ADR-0012.
 ## Entscheidung
 1. `wave_status(scope)` (schema/012) zählt unverarbeitete Outbox-Ereignisse,
    offene und fehlgeschlagene Jobs und `stale`-Versionen im Scope und
-   seinen Vorfahren. Welle offen = Outbox oder Jobs offen. lm_reader darf
-   die Funktion aufrufen (security definer), sieht aber keine Jobs.
+   seinen Vorfahren. Welle offen = Outbox oder Jobs offen. lm_reader ruft
+   `wave_status()` ohne Parameter auf; der Scope kommt aus `app.scope`
+   (schema/013, nach Sicherheitsbefund: mit Parameter ließ sich die
+   Aktivität fremder Scopes abfragen). Jobs selbst sieht lm_reader nicht.
 2. Der Worker legt bei Leerlauf mit `release_if_settled` ein Release
    `auto:<Zeit>` an, nur wenn sich seit dem letzten Release eine Version
    geändert hat.

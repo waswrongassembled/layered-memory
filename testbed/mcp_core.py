@@ -87,7 +87,7 @@ class Session:
         return to_json(self._read(sql + " order by id", args))
 
     def wave_status(self):
-        return self._read("select wave_status(%s) as ws", (self.scope_id,))[0]["ws"]
+        return self._read("select wave_status() as ws")[0]["ws"]
 
     def _release_for(self, consistency):
         """Release, aus dem gelesen wird, oder None (= aktueller Stand). ADR-0019:

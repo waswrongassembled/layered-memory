@@ -1,7 +1,8 @@
 -- Beispiel 7: Lesen während einer Welle (ADR-0019, schema/012).
 -- wave_status meldet offene Arbeit; release_if_settled legt nur bei
 -- Leerlauf und nur nach Änderungen ein Release an; lm_reader darf
--- wave_status aufrufen, sieht aber keine Jobs.
+-- wave_status() nur für den eigenen Scope aufrufen (schema/013), sieht
+-- aber keine Jobs.
 
 \echo '== Stammdaten für Beispiel 7'
 insert into terms (id, parent_id, label) values ('t7', null, 'Testbegriff Beispiel 7');
@@ -55,8 +56,13 @@ end $$;
 set role lm_reader;
 select set_config('app.scope', '00000000-0000-0000-0000-000000000003', false);
 do $$ begin
-    assert (wave_status('00000000-0000-0000-0000-000000000003')->>'wave_open')::boolean,
+    assert (wave_status()->>'wave_open')::boolean,
         'Leser im Projekt-Scope sieht Welle im public-Scope nicht';
+    begin
+        perform wave_status('00000000-0000-0000-0000-000000000003');
+        assert false, 'lm_reader darf wave_status für beliebige Scopes abfragen';
+    exception when insufficient_privilege then null;
+    end;
     begin
         perform count(*) from jobs;
         assert false, 'lm_reader darf jobs lesen';
