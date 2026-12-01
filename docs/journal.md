@@ -125,3 +125,58 @@ OSV-Bedingungen noch nicht geprüft):
   Zusammenfassung gelesen).
 Beträge erst nach Festlegung von Fragenzahl bzw. Themenausschnitt
 schätzbar; keine Preise aus dem Gedächtnis.
+
+## 01.12.2026 – ADR-0014, M0, Testbed Phase 1
+
+**Freigabe:** ADR-0014 nach Empfehlung, danach M0 und Phase 1.
+
+**Sicherheitshinweis zu `004`** (automatische Prüfung): `alter default
+privileges in schema public revoke … from public` ist wirkungslos, weil
+schema-bezogene Standardrechte das globale Recht von PUBLIC nicht
+entziehen können. Bestätigt: `examples/99_privilege_allowlist.sql` ist
+ohne die Korrektur rot. Behoben mit `schema/005_default_privileges.sql`
+(globaler Eintrag für die Migrationsrolle). Die Allowlist-Prüfung läuft
+als letztes Beispiel und schlägt an, sobald `lm_reader` eine nicht
+freigegebene Funktion ausführen darf.
+
+**M0** (`5bb0cd4`): `006` (A5 Tiefe, A7 `observation_is_current`, A10),
+`007` (Jobs mit Lease, Bereitschaft, verlorenes Update aus C10), `008`
+(ADR-0014, Schattenpfad A8, `retract_claim` A9). Neuer Befund A10 beim
+Arbeiten an A7: `claim_evidence` lief als View mit Eigentümerrechten,
+`lm_reader` aus Projekt B sah 8 statt 6 Versionen. Regressionstests in
+`examples/04_core_fixes.sql`. Ein Testfehler war ein Artefakt: `now()` ist
+in einer Transaktion konstant, eine Lease von 0 s läuft im selben
+`DO`-Block nie ab; Test nutzt jetzt eine negative Lease. Gegenprobe „rot
+ohne Korrektur“ nur für A1, A10 (an der DB) und die Allowlist gemacht;
+für A4/A5/A7/A8/A9 prüfen die Tests neue Funktionen, die es vorher nicht
+gab.
+Offen aus M0: A3 (Löschung abgeleiteter Inhalte) braucht ein ADR und eine
+Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
+
+**Phase 1:**
+- Umgebung: Python 3.12 fehlt, 3.15 verwendet; venv unter
+  `~/.venvs/layered-memory`; Daten unter `~/layered-memory-data`, weil das
+  Repo in iCloud Drive liegt.
+- API-Grenzen vorab geprüft (`action=paraminfo`): `rvlimit` bis 500,
+  mit Inhalt 50 je Anfrage.
+- Entitäten: erste Regel lieferte 50 Paare, darunter das historische
+  Königreich Großbritannien (Q161885) mit London. Regel um P576 ergänzt,
+  neu eingefroren: 49 Staaten, 49 Hauptstädte.
+- Survey ohne Inhalt (172 Anfragen): 50.209 Revisionen im Fenster
+  01.12.2016–01.12.2026, 13,17 GB Rohinhalt. Größte Items: Q1085
+  (0,97 GB), Q649 (0,88 GB), Q90 (0,79 GB). Laufzeit 50 min statt etwa
+  3 min wegen lokalem Netzausfall (DNS-Fehler um 07:37); Wiederholung
+  hat gegriffen.
+- Probelauf mit Inhalt (Q1844, Q1848): 762 Revisionen, 18 Anfragen,
+  47 s, 104 KB Cache, 44 Änderungen im Strom. Daraufhin Volllauf
+  gestartet (mit `caffeinate`).
+- Volllauf beendet (bis 09:48, 97,7 min, Exit 0): 49 Hauptstädte, 1.171
+  Netzanfragen, 50.209 Revisionen im Fenster, davon 3 nicht lesbar
+  (versteckt). Strom: 7.292 Zeilen (733 Ausgangszustand; added 2.826,
+  changed 3.643, removed 823). Nach Eigenschaft: P1082 4.962, P17 961,
+  P6 914, P2046 304, P2044 151. Platte: Cache 203 MB, Strom 7,6 MB (statt
+  13,17 GB Rohinhalt). sha256 des Stroms im Manifest. Strom enthält keine
+  Benutzer- oder Kommentarfelder (grep geprüft).
+- Auffällig: P1082 macht 68 % des Stroms aus; P6 (Regierungschef) ist
+  personenbezogen, aber öffentliches Amt und Wikidata-Item – für ADR-0013
+  relevant nur, falls Linien daraus abgeleitet würden.

@@ -1,0 +1,41 @@
+{
+  "entities_file": "entities.json",
+  "rule": "Souveräne Staaten (P31=Q3624078) mit Kontinent Europa (P30=Q46), ohne Auflösungsdatum (P576); deren Hauptstadt (P36) ohne Endzeitpunkt (P582), Rang nicht deprecated. Stand der Abfrage siehe frozen_at.",
+  "frozen_at": "2026-12-01T06:18:02Z",
+  "window": {
+    "start": "2016-12-01T00:00:00Z",
+    "end": "2026-12-01T00:00:00Z"
+  },
+  "properties": [
+    "P1082",
+    "P2046",
+    "P17",
+    "P6",
+    "P2044"
+  ],
+  "capitals": 49,
+  "revisions_in_window": 50209,
+  "raw_content_bytes_in_window": 13166958419,
+  "stream": {
+    "rows": 7292,
+    "baseline_rows": 733,
+    "by_change": {
+      "added": 2826,
+      "changed": 3643,
+      "removed": 823
+    },
+    "by_property": {
+      "P1082": 4962,
+      "P17": 961,
+      "P2044": 151,
+      "P2046": 304,
+      "P6": 914
+    },
+    "sha256": "ec67f62c7f1662a939c10dd71ea55d344803fc183611fb03a0aea7ef4680ad96"
+  },
+  "disk_bytes": {
+    "cache": 203392242,
+    "stream": 7563619
+  },
+  "unavailable_revisions": 3
+}
