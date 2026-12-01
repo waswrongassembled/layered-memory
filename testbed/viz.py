@@ -70,7 +70,7 @@ def main(argv=None):
     labels = json.loads((HERE / "labels.json").read_text(encoding="utf-8"))
     data = {"observations": fetch(args.db), "entities": entities, "labels": labels}
     template = (HERE / "viz_template.html").read_text(encoding="utf-8")
-    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     html = template.replace("/*__DATA__*/null", payload)
 
     out = Path(args.out)

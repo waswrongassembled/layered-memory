@@ -132,6 +132,8 @@ const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };
 const fmt = n => n.toLocaleString("de-AT");
+// Alle Werte stammen aus Wikidata (fremde Daten): vor innerHTML escapen.
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const name = q => LABELS[q] || q;
 const tip = document.getElementById("tip");
 function showTip(ev, html) { tip.innerHTML = html; tip.style.display = "block";
@@ -221,7 +223,7 @@ function drawHeat() {
     years.forEach((y, j) => { const v = cnt.get(c)[y];
       const r = el("rect", { x: L + j * cw + 1, y: yy + 1, width: cw - 2, height: ch - 2, rx: 2,
         fill: `var(${bucket(v)})`, class: "hm-cell" }, svg);
-      r.addEventListener("mousemove", ev => showTip(ev, `<b>${name(c)}</b> ${y}<br>${fmt(v)} Beobachtungen` +
+      r.addEventListener("mousemove", ev => showTip(ev, `<b>${esc(name(c))}</b> ${y}<br>${fmt(v)} Beobachtungen` +
         (prop === "all" ? "" : ` (${PNAME[prop]})`)));
       r.addEventListener("mouseleave", hideTip);
       r.addEventListener("click", () => { selectCity(c, prop === "all" ? null : prop); });
@@ -275,10 +277,10 @@ function drawLanes() {
       const hit = el("circle", { cx: x(o.at), cy: yy, r: 8, fill: "transparent" }, svg);
       hit.addEventListener("mousemove", ev => showTip(ev,
         `<b>${o.k === "r" ? "Rückzug" : o.cur ? "aktuell" : "überholt"}</b> · ${dateDE(o.at)}${o.b ? " (Ausgangszustand)" : ""}<br>` +
-        (o.k === "s" ? `<span class="k">Wert:</span> ${o.v === null ? "–" : (prop === "country" || prop === "head_of_government") ? name(o.v) + " (" + o.v + ")" : o.v}<br>` : "") +
-        `<span class="k">Stichtag:</span> ${o.pit || "–"}<br><span class="k">Rang:</span> ${o.rank}<br>` +
-        `<span class="k">Linie:</span> ${o.l}<br><span class="k">Revision:</span> ${o.rev}<br>` +
-        `<span class="k">Statement:</span> ${o.sid.split("$")[1].slice(0, 8)}…`));
+        (o.k === "s" ? `<span class="k">Wert:</span> ${o.v === null ? "–" : esc((prop === "country" || prop === "head_of_government") ? name(o.v) + " (" + o.v + ")" : o.v)}<br>` : "") +
+        `<span class="k">Stichtag:</span> ${esc(o.pit || "–")}<br><span class="k">Rang:</span> ${esc(o.rank)}<br>` +
+        `<span class="k">Linie:</span> ${esc(o.l)}<br><span class="k">Revision:</span> ${esc(o.rev)}<br>` +
+        `<span class="k">Statement:</span> ${esc(String(o.sid).split("$").pop().slice(0, 8))}…`));
       hit.addEventListener("mouseleave", hideTip);
     });
     const ls = s.lastSrc;
@@ -302,7 +304,7 @@ const dProp = document.getElementById("d-prop");
 dProp.innerHTML = PROPS.map(([p, n]) => `<option value="${p}">${n}</option>`).join("");
 const dCity = document.getElementById("d-city");
 dCity.innerHTML = [...new Set(obs.map(o => o.e))].sort((a, b) => name(a).localeCompare(name(b), "de"))
-  .map(c => `<option value="${c}">${name(c)}</option>`).join("");
+  .map(c => `<option value="${esc(c)}">${esc(name(c))}</option>`).join("");
 dCity.value = "Q1741"; if (!dCity.value) dCity.selectedIndex = 0;
 document.getElementById("show-base").addEventListener("change", drawMonths);
 hmProp.addEventListener("change", drawHeat);
