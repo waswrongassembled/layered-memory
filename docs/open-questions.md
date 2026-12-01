@@ -31,3 +31,14 @@
 13. **Nutzen der Kaskade messen:** PACMI fand bei kleiner Gedächtnisgröße
     keinen signifikanten Effekt auf Endantworten. Im Testbed explizit prüfen,
     ab welcher Größe und Tiefe die Kaskade die Antworten messbar verbessert.
+    Präzisiert nach Lektüre (`docs/research/pacmi.md`, `memderive.md`):
+    Die Autoren erklären den Nullbefund damit, dass die neue Evidenz fast
+    immer im Antwortkontext stand (Erklärung, nicht getestet). Ablation daher zusätzlich danach trennen, ob die
+    geänderte Grundlage im Kontext steht; Zielgröße Refresh bei impliziten
+    Änderungen (MemDerive).
+14. **Übernahmen aus der Forschung** (Vorarbeit laut `testbed-plan.md`):
+    Wertvertrag je Begriff und semantischer Rückzug (StateFuse →
+    Schwachstelle 5), Reparatur nach Art des Abhängigen und Gating
+    irreversibler Werkzeuge (MemTX → Schwachstellen 6 und 8), gestufte
+    Gültigkeitszustände (PACMI). Details und Begründung in
+    `docs/research/`; Entscheidung je Übernahme als ADR.
