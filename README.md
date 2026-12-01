@@ -25,6 +25,15 @@ nicht lösen:
    nur gegen eigenes Wissen prüft, kann sich in ein geschlossenes, falsches
    Weltbild hineinlernen (Echokammer).
 
+## Positionierung
+
+Der Gedächtnis-Mechanismus allein ist nicht neu: Unveränderliche Historie,
+Herkunft, kaskadierende Invalidierung und Prüfung vor Übernahme werden 2026
+intensiv erforscht (siehe `docs/prior-art.md`). Dieses Projekt zielt auf das,
+was dort fehlt: einen nachvollziehbaren **Wissenspool aus Rohbeobachtungen**
+mit Prüfung der **Unabhängigkeit von Belegen**. Agentengedächtnis ist eine
+Anwendung darauf, nicht der Kern.
+
 ## Kernidee
 
 ```
@@ -59,7 +68,7 @@ durch, oberste Schicht live je Anfrage) und überträgt es auf Wissen.
 | `docs/adr/` | Architekturentscheidungen |
 | `docs/mcp-interface.md` | Werkzeugschnittstelle für Modelle |
 | `docs/validation.md` | Was sich automatisch prüfen lässt und was nicht |
-| `docs/prior-art.md` | Bestehende Ansätze und was davon übernommen wird |
+| `docs/prior-art.md` | Bestehende Ansätze, was übernommen wird, Positionierung |
 | `docs/use-cases.md` | Mögliche Pilotdomänen |
 | `docs/open-questions.md` | Offene Entscheidungen |
 | `schema/` | Postgres-DDL und Funktionen (getestet mit Postgres 16) |

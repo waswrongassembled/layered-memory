@@ -22,3 +22,12 @@
    Aussagen mit ausreichender unabhängiger Evidenz, nie aus `user`-Scopes.
 10. **Löschung:** Granularität der Datenschlüssel bei Episoden mit mehreren
     Personen.
+11. **Scope-Vererbung:** starre Regel „Kanten nur nach oben“ (ADR-0008) oder
+    Schnittmenge der Quell-Scopes wie bei MAP-Graph? Letzteres ist flexibler,
+    aber schwerer zu prüfen.
+12. **Feinere Invalidierung:** Vor `stale` prüfen, ob eine Aussage über einen
+    anderen, nicht betroffenen Pfad noch gestützt ist (vgl. Dependency-Guided
+    Rollback Repair). Spart Neuberechnungen, macht die Invalidierung teurer.
+13. **Nutzen der Kaskade messen:** PACMI fand bei kleiner Gedächtnisgröße
+    keinen signifikanten Effekt auf Endantworten. Im Testbed explizit prüfen,
+    ab welcher Größe und Tiefe die Kaskade die Antworten messbar verbessert.
