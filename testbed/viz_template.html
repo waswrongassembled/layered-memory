@@ -37,7 +37,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--surface-0); color: var(--text-primary);
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 160px; }
 h1 { font-size: 20px; margin: 0 0 4px; }
 h2 { font-size: 16px; margin: 0 0 4px; }
 p.lead, .note { color: var(--text-secondary); margin: 0 0 16px; }
@@ -57,7 +57,7 @@ section { background: var(--surface-1); border: 1px solid var(--border); border-
 select, button { font: inherit; color: var(--text-primary); background: var(--surface-1);
   border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
 button[aria-pressed="true"] { border-color: var(--s1); }
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; padding-bottom: 12px; }
 svg text { fill: var(--text-secondary); font-size: 11px; }
 svg .lbl { fill: var(--text-primary); }
 .axis line, .grid line { stroke: var(--grid); }
@@ -250,7 +250,7 @@ function drawLanes() {
   list.sort((a, b) => (b.key || "").localeCompare(a.key || "") || a.first.localeCompare(b.first));
   const svg = document.getElementById("lanes"); svg.innerHTML = "";
   const W = Math.max(900, svg.parentElement.clientWidth), L = 8, R = 300, T = 22, lh = 18;
-  const H = T + Math.max(1, list.length) * lh + 8;
+  const H = T + Math.max(1, list.length) * lh + 24;
   svg.setAttribute("width", W); svg.setAttribute("height", H);
   const t0 = Date.parse("2016-10-01"), t1 = Date.parse("2026-12-01");
   const x = s => L + (Date.parse(s) - t0) / (t1 - t0) * (W - L - R);
