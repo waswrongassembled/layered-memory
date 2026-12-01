@@ -26,6 +26,7 @@ select o.id, o.kind, o.term_id, o.lineage_key, o.observed_at,
        o.payload->>'rank', o.payload->'value'->'value', o.payload->>'baseline',
        observation_is_current(o.id)
   from observations o
+ where o.term_id like 'place.%'   -- nur Wikidata-Beobachtungen, keine Episoden
  order by o.observed_at, o.id
 """
 
@@ -64,7 +65,7 @@ CLAIMS_QUERY = """
 select cv.id, c.term_id, c.subject, c.conditions, cv.value, cv.status, cv.version,
        (select count(*) from claim_versions x where x.claim_id = c.id)
   from claims c join claim_versions cv on cv.claim_id = c.id
- where cv.status in ('active','stale','contested')
+ where cv.status in ('active','stale','contested') and c.term_id like 'place.%'
 """
 EDGES_QUERY = """
 select ci.claim_version_id, coalesce(ci.input_claim_version_id, ci.input_observation_id),
