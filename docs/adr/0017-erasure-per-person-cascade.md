@@ -25,6 +25,16 @@ abgeleitete Werte liegen im Klartext in `claim_versions.value` und
    Nachvollziehbarkeit). Begründung: L1…Ln sind aus L0 neu berechenbar
    (ADR-0001), Append-only gilt nur für L0.
 
+## Umsetzung (01.12.2026)
+`schema/015_erasure.sql`, Test `examples/09_erasure.sql`:
+`request_erasure` (Schlüssel vernichtet, Rückzugs-Beobachtungen mit
+demselben Schlüssel, damit auch zurückgezogene Versionen mit kopiertem
+Wert erfasst werden) und `purge_erasure` (nach der Neuberechnung; lehnt
+ab, solange eine aktuelle Version abhängt). Entfernt werden Wert,
+Ableitungsergebnis, Subjekt/Bedingungen vollständig betroffener
+Aussagen, Prüfeinträge, Cache-Vektoren; SHA-256 des alten Inhalts bleibt.
+`data_keys.subject_ref` hält eine pseudonyme Personenreferenz.
+
 ## Folgen
 + Löschung einer Person trifft nur sie; A3 geschlossen.
 + Kein Sonderweg: Löschung nutzt Invalidierung und Prüfungen.
