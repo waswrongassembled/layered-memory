@@ -415,6 +415,7 @@ def _json(d):
 
 ALL = [CurrentValue(), PopulationSeries(), PopulationDensity(), GrowthRate(), Ranking()]
 BY_NAME = {d.name: d for d in ALL}
+BY_KEY = {(d.name, d.version): d for d in ALL}  # Schattenversionen tragen sich hier zusätzlich ein
 
 
 def register(conn):

@@ -50,8 +50,9 @@ class Worker:
         self.lease = lease
         self.stats = Counter()
         with conn.cursor() as cur:
-            cur.execute("select id, name, early_cutoff, reads_provenance from derivers")
-            self.derivers = {str(r[0]): {"name": r[1], "early_cutoff": r[2], "reads_provenance": r[3]}
+            cur.execute("select id, name, version, early_cutoff, reads_provenance from derivers")
+            self.derivers = {str(r[0]): {"name": r[1], "version": r[2], "early_cutoff": r[3],
+                                         "reads_provenance": r[4]}
                              for r in cur.fetchall()}
         conn.commit()
 
@@ -130,7 +131,7 @@ class Worker:
     # -- ein Job ---------------------------------------------------------
     def process(self, job_id, deriver_id, target_claim, trigger_ref, reason, depth):
         meta = self.derivers[str(deriver_id)]
-        deriver = dv.BY_NAME[meta["name"]]
+        deriver = dv.BY_KEY.get((meta["name"], meta["version"])) or dv.BY_NAME[meta["name"]]
         cur = self.conn.cursor()
 
         if target_claim is not None:

@@ -3,7 +3,7 @@ PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp viz
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults viz
 
 test: test-sql test-py
 
@@ -40,6 +40,10 @@ testbed-replay: testbed-db
 testbed-mcp:
 	$(PY) testbed/mcp_acceptance.py
 	$(PY) testbed/mcp_smoke.py
+
+# Phase 6 / M5: fünf Störfälle (je auf Kopie von lm_testbed)
+testbed-faults:
+	$(PY) testbed/faults.py
 
 # Lokale Ansicht als eine HTML-Datei: $(LM_DATA_DIR)/viz/index.html
 viz:

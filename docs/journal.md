@@ -327,3 +327,21 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
 - Befund und Korrektur: Read-Set über die ganze Sitzung zu grob (1.104
   Kanten nach einer breiten Abfrage) → gilt jetzt je Aufgabe.
   open-questions #21.
+
+## 01.12.2026 – M5 (Teil): Störfälle
+
+- Worker löst Ableiter nach (Name, Version) auf, damit Schattenversionen
+  eigenen Code haben (`derivers.BY_KEY`).
+- `testbed/faults.py`, je Fall eine Kopie von `lm_testbed`:
+  1. Vandalismus (Wien 2025 ×10, dann zurück): Dichte 4.890 → 48.900,
+     Wien kurz Platz 1 der Rangliste 2025; danach alle Werte identisch.
+  2. Rückzug der Linie `url:pop-stat.mashke.org` (26 Beobachtungen):
+     38 abhängige Aussagen geändert, 0 außerhalb, 144 Jobs.
+  3. Widerspruch (+5 %, andere Linie): `contested` + 1 Prüfeintrag.
+  4. Neues Abonnement (Höhenstufe) während des Laufs: nur die Stadt mit
+     neuer Beobachtung erhält eine Aussage (kein Backfill, #22).
+  5. Dichte v2 im Schatten: `shadow_diff` 4.892 vs. 4.892,447, aktive
+     Aussage bleibt von v1.
+- Offen in M5: Wertvertrag umsetzen (Schwachstelle 5, ADR-0015),
+  benannte Entscheidungsregel der Live-Schicht (Schwachstelle 7),
+  Gating beim Lesen während einer Welle.

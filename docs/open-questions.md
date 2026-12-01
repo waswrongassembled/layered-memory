@@ -194,3 +194,17 @@
       Abspielzeit, nicht Wikidata-Zeit (Review A6).
     - Episoden im `public`-Scope werden abgelehnt (Datenschutz);
       Verschlüsselung nach ADR-0017 noch nicht umgesetzt.
+22. **Befunde aus Testbed-Phase 6 (Störfälle, 01.12.2026):**
+    - Alle fünf Fälle mit erwartetem Ergebnis (`make testbed-faults`).
+    - Neues Abonnement erreicht nur neue Beobachtungen; vorhandene Daten
+      werden nicht nachträglich abgeleitet (kein Backfill). Das entspricht
+      dem Plan, ist für den Betrieb aber zu wenig: Ein neuer Ableiter
+      braucht einen Rollout über den Bestand (Jobgrund `rollout` gibt es im
+      Schema, genutzt wird er nicht). Vorschlag: Rollout-Befehl, der je
+      Abonnement Ziele aus dem Bestand erzeugt, mit Schattenmodus davor.
+    - Vandalismus-Rücknahme: Werte danach identisch, aber 5 neue
+      Versionen und keine Fortschreibung – Eingangs-Jobs rechnen neu (vgl.
+      #19). Herkunft zeigt korrekt auf die Rücknahme-Revision.
+    - Schattenmodus vergleicht exakt: Rundung auf ganze Einwohner/km² gilt
+      als Abweichung. Mit Wertvertrag (ADR-0015) wäre Toleranz je Begriff
+      möglich.
