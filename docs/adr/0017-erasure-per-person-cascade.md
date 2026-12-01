@@ -1,6 +1,6 @@
 # ADR-0017: Löschung mit Schlüssel je Person und Kaskade
 
-Status: vorgeschlagen (01.12.2026, open-questions #10). Präzisiert
+Status: angenommen (01.12.2026, open-questions #10; Punkt 3 bestätigt 01.12.2026). Präzisiert
 ADR-0009, schließt Review A3 erst mit Punkt 3.
 
 ## Kontext
@@ -18,7 +18,7 @@ abgeleitete Werte liegen im Klartext in `claim_versions.value` und
    `retraction`-Beobachtung, die die betroffene Beobachtung überholt. Damit
    läuft die normale Invalidierung; Abhängige werden neu berechnet (ohne
    die gelöschte Eingabe) oder zurückgezogen.
-3. **Abgeleitete Inhalte physisch entfernen (Vorschlag, zu bestätigen):**
+3. **Abgeleitete Inhalte physisch entfernen (bestätigt 01.12.2026):**
    Versionen und Ableitungsläufe, die transitiv von der gelöschten
    Beobachtung abhängen, werden nach der Neuberechnung physisch gelöscht
    (`value`, `output`; Zeilen bleiben als Hülle mit Hash für die

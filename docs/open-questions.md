@@ -230,3 +230,8 @@
     Alternative nachrechnen (nur für reine Rechen-Ableiter möglich),
     (c) je Regel eigene L1-Spur. Empfehlung (a) jetzt, (b) wenn Agenten
     das in M6 tatsächlich brauchen.
+    → **Entschieden 01.12.2026:** (a) kennzeichnen, (b) erst bei Bedarf
+    aus M6.
+23. → (Nachtrag zu #23) **Entschieden 01.12.2026:** zwei Toleranzen (`agreement_tolerance`,
+    `cutoff_tolerance`), Verlustfrei-Prüfung nach Vertrag, Wirkung in M6
+    messen. Neues ADR, ADR-0015 ergänzt.
