@@ -252,3 +252,15 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
   Aussagen). `make testbed-crash`.
 - Befunde (Early Cutoff greift beim Laden in einem Stück nicht;
   `claim_jobs` skaliert mit der Warteschlange): open-questions #19.
+
+## 01.12.2026 – Ansicht Stufe 2 (Herkunftsbaum)
+
+- `viz.py` exportiert zusätzlich aktuelle Aussagen und ihre Kanten
+  (1.471 Aussagen, 2.945 Kanten). Neuer Abschnitt „Herkunftsbaum“: eine
+  Aussage rechts, Schichten nach links bis L0, Kanten nach Rolle
+  eingefärbt, Klick macht eine Aussage zur Wurzel.
+- Beispiel Wien: Dichte 4.890 /km² beruht auf 2 Beobachtungen einer Linie
+  (statistik.at); Wachstum 1,23 %/Jahr auf 30 Aussagen und 29
+  Beobachtungen aus 3 Linien, die meisten aus einer Massenbearbeitung
+  (Rev. 681482569, 19.05.2018) ohne Referenz.
+- Befund: doppelte Jahre in Zeitreihen (26 Paare), open-questions #20.

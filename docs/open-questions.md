@@ -142,3 +142,13 @@
       Warteschlange. Gesamter Strom: 10.524 Jobs in 126 s (12 ms/Job),
       Worker-Prozess 4 % CPU, also Datenbank. Gegenmaßnahme (erst prüfen,
       dann bereit; Bündelung) gehört zu E1, noch nicht umgesetzt.
+20. **Doppelte Jahre in Einwohner-Zeitreihen (Befund aus der Ansicht,
+    01.12.2026):** Wikidata führt dieselbe Stadt oft mit Stichtag `2016`
+    und `2016-01-01` als getrennte Statements, teils mit verschiedenen
+    Werten (Wien 2016: 1.863.881 bzw. 1.840.573). `current_value` behandelt
+    das als zwei Aussagen (Bedingung verschieden), also kein `contested`;
+    `population_series` enthält beide Punkte, `growth_rate` rechnet
+    jahresgenau und kann je nach Wahl abweichen. Entscheidung offen:
+    Stichtage auf Jahr normalisieren (dann `contested` bei Abweichung)
+    oder so lassen. Umfang: 26 Paare (Stadt, Jahr) mit mehr als einer
+    Einwohner-Aussage.

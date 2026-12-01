@@ -2,8 +2,9 @@
 """Lokale Ansicht der Testbed-Datenbank als eine HTML-Datei (ohne Server).
 
 Stufe 1 (nach Phase 2): Zeitachse der Beobachtungen, Stadt × Jahr,
-Herkunftsstränge je Statement einer Stadt. Spätere Phasen ergänzen
-Schichtgraph (L0 → L1 → L2) und Wellen je Abspielschritt.
+Herkunftsstränge je Statement einer Stadt. Stufe 2 (nach Phase 4):
+Herkunftsbaum je Aussage über die Schichten. Später: Wellen je
+Abspielschritt.
 
 Aufruf:
   python testbed/viz.py [--db lm_testbed] [--out $LM_DATA_DIR/viz/index.html]
@@ -59,6 +60,33 @@ def fetch(db):
     return obs
 
 
+CLAIMS_QUERY = """
+select cv.id, c.term_id, c.subject, c.conditions, cv.value, cv.status, cv.version,
+       (select count(*) from claim_versions x where x.claim_id = c.id)
+  from claims c join claim_versions cv on cv.claim_id = c.id
+ where cv.status in ('active','stale','contested')
+"""
+EDGES_QUERY = """
+select ci.claim_version_id, coalesce(ci.input_claim_version_id, ci.input_observation_id),
+       ci.input_observation_id is not null, ci.role
+  from claim_inputs ci
+  join claim_versions cv on cv.id = ci.claim_version_id
+ where cv.status in ('active','stale','contested')
+"""
+
+
+def fetch_claims(db):
+    import psycopg
+
+    with psycopg.connect(db) as conn, conn.cursor() as cur:
+        cur.execute(CLAIMS_QUERY)
+        claims = [{"id": str(r[0]), "t": r[1].split(".", 1)[1], "s": r[2], "c": r[3], "v": r[4],
+                   "st": r[5], "ver": r[6], "n": r[7]} for r in cur.fetchall()]
+        cur.execute(EDGES_QUERY)
+        edges = [[str(a), str(b), 1 if obs else 0, role] for a, b, obs, role in cur.fetchall()]
+    return claims, edges
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--db", default=os.environ.get("LM_DB", "dbname=lm_testbed"))
@@ -68,7 +96,9 @@ def main(argv=None):
 
     entities = json.loads((HERE / "entities.json").read_text(encoding="utf-8"))
     labels = json.loads((HERE / "labels.json").read_text(encoding="utf-8"))
-    data = {"observations": fetch(args.db), "entities": entities, "labels": labels}
+    claims, edges = fetch_claims(args.db)
+    data = {"observations": fetch(args.db), "entities": entities, "labels": labels,
+            "claims": claims, "edges": edges}
     template = (HERE / "viz_template.html").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     html = template.replace("/*__DATA__*/null", payload)
@@ -76,7 +106,8 @@ def main(argv=None):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
-    print(f"{len(data['observations'])} Beobachtungen → {out} ({out.stat().st_size // 1024} KB)")
+    print(f"{len(data['observations'])} Beobachtungen, {len(claims)} Aussagen, {len(edges)} Kanten"
+          f" → {out} ({out.stat().st_size // 1024} KB)")
     return 0
 
 
