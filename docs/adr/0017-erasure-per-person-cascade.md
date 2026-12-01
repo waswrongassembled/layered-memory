@@ -36,7 +36,11 @@ Aussagen, Prüfeinträge (auch `shadow_diff` von Schattenversionen und
 deren Läufe), Cache-Vektoren. Nachvollziehbar bleibt: dass gelöscht wurde,
 wann, mit welchem Antrag (`erasure_request_id`). Kein Inhaltshash:
 Hashes kleiner Werte sind durch Durchprobieren umkehrbar
-(Sicherheitsbefund, schema/016).
+(Sicherheitsbefund, schema/016). Läufe werden über ihre Eingaben
+(`derivation_run_inputs`, schema/017) gefunden, auch Schattenläufe ohne
+Abweichung; geleert nur, wenn keine nicht betroffene Version darauf
+zeigt. Nach dem Entfernen wird `subject_ref` geleert, damit Antrag und
+Person nicht mehr verknüpft sind.
 `data_keys.subject_ref` hält eine pseudonyme Personenreferenz.
 
 ## Folgen

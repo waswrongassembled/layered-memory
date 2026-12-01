@@ -34,6 +34,12 @@ insert into derivers (id, name, version, kind, status) values
 select record_claim_version('00000000-0000-0000-0000-000000000003', 't9.pref', 'person:p1', '{}',
     '00000000-0000-0000-0009-0000000000d3', '{"likes": "green tea"}', 1, 'deterministic',
     '[{"kind":"observation","id":"00000000-0000-0000-0009-00000000b001"}]');
+-- Schatten ohne Abweichung: Lauf mit Wert, aber kein Prüfeintrag
+insert into derivers (id, name, version, kind, status) values
+    ('00000000-0000-0000-0009-0000000000d4', 't9_pref', '3', 'computation', 'shadow');
+select record_claim_version('00000000-0000-0000-0000-000000000003', 't9.pref', 'person:p1', '{}',
+    '00000000-0000-0000-0009-0000000000d4', '{"likes": "tea"}', 1, 'deterministic',
+    '[{"kind":"observation","id":"00000000-0000-0000-0009-00000000b001"}]');
 
 \echo '== Antrag: Schlüssel vernichtet, Beobachtung von p1 zurückgezogen, p2 unberührt'
 select request_erasure('00000000-0000-0000-0009-0000000000f1', '00000000-0000-0000-0000-0000000000a1') as req \gset
@@ -68,6 +74,8 @@ select (select count(*) from claim_versions where value::text like '%tea%') = 0
    and (select count(*) from derivation_runs where output::text like '%tea%') = 0
    and (select count(*) from review_items where details::text like '%tea%' or details::text like '%person:p1%') = 0
    and (select count(*) from claims where subject = 'person:p1') = 0
+   and (select subject_ref is null from data_keys where id = '00000000-0000-0000-0009-0000000000f1')
+   and (select subject_ref = 'person:p2' from data_keys where id = '00000000-0000-0000-0009-0000000000f2')
    and (select value->>'likes' from claim_versions where id = :'p2') = 'coffee'
    and (select value->>'text' from claim_versions where id = :'s2') = 'p2 coffee'
    and (select erasure_request_id = :'req'::uuid and value = '{"erased": true}' from claim_versions where id = :'s1')
