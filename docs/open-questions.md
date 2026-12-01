@@ -202,6 +202,8 @@
       braucht einen Rollout über den Bestand (Jobgrund `rollout` gibt es im
       Schema, genutzt wird er nicht). Vorschlag: Rollout-Befehl, der je
       Abonnement Ziele aus dem Bestand erzeugt, mit Schattenmodus davor.
+      → **Entschieden und umgesetzt 01.12.2026:** ADR-0020, schema/014,
+      `make testbed-rollout`.
     - Vandalismus-Rücknahme: Werte danach identisch, aber 5 neue
       Versionen und keine Fortschreibung – Eingangs-Jobs rechnen neu (vgl.
       #19). Herkunft zeigt korrekt auf die Rücknahme-Revision.

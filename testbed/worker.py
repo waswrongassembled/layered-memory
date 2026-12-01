@@ -50,6 +50,7 @@ class Worker:
         self.worker_id = worker_id
         self.lease = lease
         self.stats = Counter()
+        self.rolled_out = set()  # (Ableiter, Ziel) je Prozess: Rollout rechnet jedes Ziel einmal
         with conn.cursor() as cur:
             cur.execute("select id, name, version, early_cutoff, reads_provenance from derivers")
             self.derivers = {str(r[0]): {"name": r[1], "version": r[2], "early_cutoff": r[3],
@@ -160,6 +161,17 @@ class Worker:
             return
 
         kind = self.ref_kind(trigger_ref)
+        if reason == "rollout":
+            # Bestand: Auslöser kann eine fortgeschriebene Version sein, die
+            # Gleichwertigkeitsprüfung gilt hier nicht (#22)
+            for tgt in deriver.targets(self.conn, kind, trigger_ref):
+                key = (str(deriver_id), tgt)
+                if key in self.rolled_out:
+                    self.stats["rollout_duplicate"] += 1
+                    continue
+                self.rolled_out.add(key)
+                self.derive_and_write(deriver, deriver_id, tgt, trigger_ref)
+            return
         if kind == "claim_version":
             cur.execute("select equivalent_to from claim_versions where id = %s", (trigger_ref,))
             if cur.fetchone()[0] is not None:
@@ -175,7 +187,7 @@ class Worker:
 
     def current_version(self, tgt):
         with self.conn.cursor() as cur:
-            cur.execute("""select c.id, cv.id, cv.status, cv.value, dr.input_fingerprint
+            cur.execute("""select c.id, cv.id, cv.status, cv.value, dr.input_fingerprint, dr.deriver_id
                              from claims c
                              join claim_versions cv on cv.claim_id = c.id
                                   and cv.status in ('active','stale','contested')
@@ -200,7 +212,10 @@ class Worker:
             self.stats["retracted"] += 1
             return
 
-        if current is not None and current[2] != "stale":
+        if current is not None and current[2] != "stale" and str(current[5]) == str(deriver_id):
+            # gleicher Ableiter, gleiche Eingaben, gleicher Wert → nichts schreiben.
+            # Anderer Ableiter (nach promote_deriver) schreibt neu, damit die
+            # Herkunft den richtigen Ableiter nennt.
             cur.execute("select input_fingerprint(%s)", (jsonb(result.inputs),))
             if cur.fetchone()[0] == current[4] and current[3] == result.value:
                 self.stats["unchanged"] += 1

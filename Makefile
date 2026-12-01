@@ -3,7 +3,7 @@ PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 viz
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz
 
 test: test-sql test-py
 
@@ -44,6 +44,10 @@ testbed-mcp:
 # M5: Wertvertrag, Entscheidungsregeln, Gating (Kopie von lm_testbed)
 testbed-m5:
 	$(PY) testbed/m5_acceptance.py
+
+# Rollout neuer Ableiter über den Bestand (#22, ADR-0020)
+testbed-rollout:
+	$(PY) testbed/rollout_acceptance.py
 
 # Phase 6 / M5: fünf Störfälle (je auf Kopie von lm_testbed)
 testbed-faults:
