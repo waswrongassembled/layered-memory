@@ -21,7 +21,7 @@ abgeleitete Werte liegen im Klartext in `claim_versions.value` und
 3. **Abgeleitete Inhalte physisch entfernen (bestätigt 01.12.2026):**
    Versionen und Ableitungsläufe, die transitiv von der gelöschten
    Beobachtung abhängen, werden nach der Neuberechnung physisch gelöscht
-   (`value`, `output`; Zeilen bleiben als Hülle mit Hash für die
+   (`value`, `output`; Zeilen bleiben als Hülle mit Antrags-ID für die
    Nachvollziehbarkeit). Begründung: L1…Ln sind aus L0 neu berechenbar
    (ADR-0001), Append-only gilt nur für L0.
 
@@ -32,7 +32,11 @@ demselben Schlüssel, damit auch zurückgezogene Versionen mit kopiertem
 Wert erfasst werden) und `purge_erasure` (nach der Neuberechnung; lehnt
 ab, solange eine aktuelle Version abhängt). Entfernt werden Wert,
 Ableitungsergebnis, Subjekt/Bedingungen vollständig betroffener
-Aussagen, Prüfeinträge, Cache-Vektoren; SHA-256 des alten Inhalts bleibt.
+Aussagen, Prüfeinträge (auch `shadow_diff` von Schattenversionen und
+deren Läufe), Cache-Vektoren. Nachvollziehbar bleibt: dass gelöscht wurde,
+wann, mit welchem Antrag (`erasure_request_id`). Kein Inhaltshash:
+Hashes kleiner Werte sind durch Durchprobieren umkehrbar
+(Sicherheitsbefund, schema/016).
 `data_keys.subject_ref` hält eine pseudonyme Personenreferenz.
 
 ## Folgen

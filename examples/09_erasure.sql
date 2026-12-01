@@ -28,6 +28,13 @@ select record_claim_version('00000000-0000-0000-0000-000000000003', 't9.summary'
     jsonb_build_array(jsonb_build_object('kind','claim_version','id',:'p1'),
                       jsonb_build_object('kind','claim_version','id',:'p2'))) as s1 \gset
 
+-- Schattenversion rechnet auch mit p1: shadow_diff und Lauf ohne claim_version
+insert into derivers (id, name, version, kind, status) values
+    ('00000000-0000-0000-0009-0000000000d3', 't9_pref', '2', 'computation', 'shadow');
+select record_claim_version('00000000-0000-0000-0000-000000000003', 't9.pref', 'person:p1', '{}',
+    '00000000-0000-0000-0009-0000000000d3', '{"likes": "green tea"}', 1, 'deterministic',
+    '[{"kind":"observation","id":"00000000-0000-0000-0009-00000000b001"}]');
+
 \echo '== Antrag: Schlüssel vernichtet, Beobachtung von p1 zurückgezogen, p2 unberührt'
 select request_erasure('00000000-0000-0000-0009-0000000000f1', '00000000-0000-0000-0000-0000000000a1') as req \gset
 do $$ begin
@@ -59,10 +66,11 @@ select record_claim_version('00000000-0000-0000-0000-000000000003', 't9.summary'
 select purge_erasure(:'req') as purged \gset
 select (select count(*) from claim_versions where value::text like '%tea%') = 0
    and (select count(*) from derivation_runs where output::text like '%tea%') = 0
+   and (select count(*) from review_items where details::text like '%tea%' or details::text like '%person:p1%') = 0
    and (select count(*) from claims where subject = 'person:p1') = 0
    and (select value->>'likes' from claim_versions where id = :'p2') = 'coffee'
    and (select value->>'text' from claim_versions where id = :'s2') = 'p2 coffee'
-   and (select erased_hash is not null and value = '{"erased": true}' from claim_versions where id = :'s1')
+   and (select erasure_request_id = :'req'::uuid and value = '{"erased": true}' from claim_versions where id = :'s1')
    and (select count(*) from claim_inputs where claim_version_id = :'s1') = 2
    and :purged = 3
    and (select count(*) from claim_versions where erased_at is not null) = 3
