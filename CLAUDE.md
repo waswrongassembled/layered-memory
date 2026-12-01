@@ -96,6 +96,9 @@ export LM_CONTACT=<Kontakt für User-Agent>   # Pflicht, nicht ins Repo
 export LM_DATA_DIR=~/layered-memory-data     # Daten nicht im iCloud-Ordner
 ~/.venvs/layered-memory/bin/python testbed/fetch.py all       # Phase 1
 LM_OFFLINE=1 ~/.venvs/layered-memory/bin/python testbed/fetch.py stream  # nur Cache
+
+make test          # Kerntest (scripts/test.sh) + Python-Unittests
+make testbed-l0    # DB lm_testbed neu: Schema, testbed/ontology.sql, Strom → L0
 ```
 
 `scripts/test.sh` spielt `schema/*.sql` und `examples/*.sql` in

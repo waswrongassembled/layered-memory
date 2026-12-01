@@ -1,0 +1,20 @@
+-- Testbed Domäne 1 (Wikidata): Stammdaten und Ontologie.
+-- Wird nach schema/*.sql in die Testbed-Datenbank eingespielt
+-- (make testbed-db). Abgeleitete Begriffe aus Phase 3 kommen hier dazu.
+
+insert into scopes (id, kind, name)
+values ('00000000-0000-0000-0000-000000000001', 'public', 'public')
+on conflict (id) do nothing;
+
+insert into actors (id, kind, display_name)
+values ('00000000-0000-0000-0001-000000000001', 'service', 'testbed-wikidata-import')
+on conflict (id) do nothing;
+
+insert into terms (id, parent_id, label, unit) values
+    ('place',                        null,    'Ort',                        null),
+    ('place.population',             'place', 'Einwohnerzahl',              null),
+    ('place.area',                   'place', 'Fläche',                     'km2'),
+    ('place.country',                'place', 'Staat',                      null),
+    ('place.head_of_government',     'place', 'Regierungschef/Bürgermeister', null),
+    ('place.elevation',              'place', 'Höhe über dem Meer',         'm')
+on conflict (id) do nothing;

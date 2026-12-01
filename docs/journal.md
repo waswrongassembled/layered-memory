@@ -180,3 +180,17 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
 - Auffällig: P1082 macht 68 % des Stroms aus; P6 (Regierungschef) ist
   personenbezogen, aber öffentliches Amt und Wikidata-Item – für ADR-0013
   relevant nur, falls Linien daraus abgeleitet würden.
+
+## 01.12.2026 – Testbed Phase 2 (L0)
+
+- `testbed/load_l0.py`: Strom → `observations`, IDs per uuid5 aus
+  Statement, Revision und Änderungsart, damit Läufe und `lm_ref`
+  dieselben IDs haben. `testbed/ontology.sql` mit sechs Begriffen unter
+  `place`. `Makefile` mit `test` und `testbed-l0`.
+- Lauf: 7.292 Beobachtungen in 4 s (6.469 `source`, 823 `retraction`),
+  2.003 aktuelle `source`-Beobachtungen, 385 Herkunftslinien, DB 18,6 MB.
+  Zweiter Lauf fügt nichts ein (idempotent). Noch keine Jobs, weil noch
+  keine Ableiter abonniert sind.
+- Befund: 47 % ohne Referenz → eine Linie `wikidata:unreferenced`.
+  Häufigste Linien: statistiques.public.lu, grao.bg, zwei Wikidata-Items
+  als „stated in“. Details und Annahmen: open-questions #17.

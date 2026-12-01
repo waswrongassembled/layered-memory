@@ -67,3 +67,27 @@
     - Zeitfenster fest: 01.12.2016 bis 01.12.2026 (in `entities.json`).
     - Datenverzeichnis per `LM_DATA_DIR` außerhalb des Repos, weil das Repo
       in iCloud Drive liegt.
+17. **Abbildung auf L0 in Testbed-Phase 2 (01.12.2026), zur Bestätigung:**
+    - Herkunftslinie aus der ersten Referenz nach Vorrang: „stated in“
+      (P248) → `wd:<Q>`, „publisher“ (P123) → `wd:<Q>`, URL (P854) → nur
+      Host `url:<host>`, „imported from“ (P143/P4656) → `imported:<…>`,
+      sonst `ref:<Eigenschaft>`; ohne Referenz `wikidata:unreferenced`
+      (ADR-0013). **Annahme:** Dieselbe Quelle kann unter zwei Schlüsseln
+      auftauchen (z. B. Statistikamt als `wd:` und als `url:`); die Zählung
+      unabhängiger Linien überschätzt dann. Abgleich erst, wenn Phase 3
+      `contested` zu häufig auslöst.
+    - Ergebnis: 385 Linien; 3.399 von 7.292 Beobachtungen (47 %) ohne
+      Referenz, also in einer Linie. Das schwächt den Nachweis
+      „unabhängige Herkunftslinien“ in Domäne 1 deutlich.
+    - Auch „geändert“ überholt die vorige Beobachtung desselben Statements
+      (Plan nennt das nur für „entfernt“); sonst zählten alter und neuer
+      Wert gleichzeitig als aktuell. Wird ein entferntes Statement später
+      neu angelegt, überholt die neue Beobachtung nichts.
+    - `references` selbst nicht im Payload, nur `reference_count` und die
+      Linie (Datensparsamkeit; Referenz-URLs sind im Cache).
+    - `conditions` nur aus P585, nach Genauigkeit gekürzt (`2011`,
+      `2011-03`, `2011-03-01`). Start/Ende bei P6 (P580/P582) bleiben in
+      `payload.qualifiers`; Phase 3 entscheidet, ob sie Bedingungen werden.
+    - Einheiten nicht normalisiert (Fläche in km², m², ha); das macht
+      Phase 3.
+    - Treiber `psycopg` 3.3.9.

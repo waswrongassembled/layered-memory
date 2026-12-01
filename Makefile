@@ -1,0 +1,25 @@
+# layered-memory – Einstiegspunkte. Kerntest bleibt scripts/test.sh.
+PY      ?= $(HOME)/.venvs/layered-memory/bin/python
+TESTBED_DB ?= lm_testbed
+export LM_DATA_DIR ?= $(HOME)/layered-memory-data
+
+.PHONY: test test-sql test-py testbed-db testbed-l0
+
+test: test-sql test-py
+
+test-sql:
+	./scripts/test.sh lm_test > /dev/null
+
+test-py:
+	$(PY) -m unittest discover -s testbed -p 'test_*.py'
+
+# Frische Testbed-Datenbank: Schema + Ontologie, ohne Beispiele
+testbed-db:
+	dropdb --if-exists $(TESTBED_DB)
+	createdb $(TESTBED_DB)
+	for f in schema/*.sql testbed/ontology.sql; do \
+	  psql -q -v ON_ERROR_STOP=1 -d $(TESTBED_DB) -f $$f || exit 1; done
+
+# Phase 2: ganzen Strom nach L0 (offline, aus $(LM_DATA_DIR)/stream.jsonl)
+testbed-l0: testbed-db
+	$(PY) testbed/load_l0.py --db dbname=$(TESTBED_DB)
