@@ -6,7 +6,7 @@
 do $$
 declare
     allowed text[] := array[
-        'claims_as_of', 'provenance', 'scope_ancestors', 'term_ancestors',
+        'claims_as_of', 'observation_is_current', 'provenance', 'scope_ancestors', 'term_ancestors',
         'ungrounded_claim_versions', 'visible_scopes'];
     extra text;
 begin

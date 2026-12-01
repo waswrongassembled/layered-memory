@@ -24,7 +24,11 @@ gleich geblieben, werden Abhängige nicht neu berechnet.
    berechnet. Er bekommt eine neue Version mit gleichem Wert, gleichem
    Status und auf die Nachfolger umgehängten Kanten, ohne Aufruf des
    Ableiters (`carry_forward_claim_version`). Diese Version ist selbst
-   gleichwertig, die Welle bricht damit nach oben ab.
+   gleichwertig; darüber liegende Abhängige werden ebenso fortgeschrieben.
+   Jobs entstehen weiterhin (Folge der sofortigen Markierung nach
+   ADR-0003), eingespart wird der Aufruf des Ableiters. Gemessen werden
+   deshalb Jobs und Ableiter-Aufrufe getrennt
+   (`derivation_runs.carried_forward`).
 4. Nur zulässig für Ableiter, die ausschließlich Werte ihrer Eingaben
    lesen. Ableiter, die Herkunft lesen (Herkunftslinien, Anzahl Belege,
    z. B. `current_value` mit `contested`, `supported_finding`), setzen
@@ -36,8 +40,10 @@ gleich geblieben, werden Abhängige nicht neu berechnet.
    die Kaskaden-Ablation (M6) mit und ohne messen kann.
 
 ## Folgen
-+ Wellen enden dort, wo sich nichts mehr ändert. Jobzahl sinkt bei
-  Rauten und breiten Aggregaten.
++ Neuberechnung endet dort, wo sich nichts mehr ändert. Die Zahl der
+  Ableiter-Aufrufe sinkt bei Rauten und breiten Aggregaten; die Zahl der
+  Jobs nicht. Wird das zum Engpass, ist Bündelung (Schwachstelle 8) der
+  nächste Schritt, nicht eine verzögerte Markierung.
 + `provenance()` zeigt immer auf die aktuellen Wurzeln, weil Kanten
   umgehängt statt wiederverwendet werden.
 − Je Abhängigem eine neue Zeile, auch ohne Rechnung. Speicher wächst mit
