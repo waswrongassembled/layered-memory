@@ -88,6 +88,14 @@ pg_isready
 
 # Interaktiv
 psql -d lm_test
+
+# Testbed (Python-Umgebung liegt außerhalb von iCloud)
+python3 -m venv ~/.venvs/layered-memory
+~/.venvs/layered-memory/bin/pip install -r testbed/requirements.txt
+export LM_CONTACT=<Kontakt für User-Agent>   # Pflicht, nicht ins Repo
+export LM_DATA_DIR=~/layered-memory-data     # Daten nicht im iCloud-Ordner
+~/.venvs/layered-memory/bin/python testbed/fetch.py all       # Phase 1
+LM_OFFLINE=1 ~/.venvs/layered-memory/bin/python testbed/fetch.py stream  # nur Cache
 ```
 
 `scripts/test.sh` spielt `schema/*.sql` und `examples/*.sql` in

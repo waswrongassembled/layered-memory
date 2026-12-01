@@ -1,0 +1,265 @@
+{
+  "rule": "Souveräne Staaten (P31=Q3624078) mit Kontinent Europa (P30=Q46), ohne Auflösungsdatum (P576); deren Hauptstadt (P36) ohne Endzeitpunkt (P582), Rang nicht deprecated. Stand der Abfrage siehe frozen_at.",
+  "sparql": "SELECT DISTINCT ?state ?capital WHERE {\n  ?state wdt:P31 wd:Q3624078 ; wdt:P30 wd:Q46 ; p:P36 ?st .\n  ?st ps:P36 ?capital ; wikibase:rank ?rank .\n  FILTER(?rank != wikibase:DeprecatedRank)\n  FILTER NOT EXISTS { ?state wdt:P576 ?dissolved }\n  FILTER NOT EXISTS { ?st pq:P582 ?end }\n}\nORDER BY ?state ?capital",
+  "frozen_at": "2026-12-01T06:18:02Z",
+  "window": {
+    "start": "2016-12-01T00:00:00Z",
+    "end": "2026-12-01T00:00:00Z"
+  },
+  "properties": [
+    "P1082",
+    "P2046",
+    "P17",
+    "P6",
+    "P2044"
+  ],
+  "pairs": [
+    {
+      "state": "Q142",
+      "capital": "Q90"
+    },
+    {
+      "state": "Q145",
+      "capital": "Q84"
+    },
+    {
+      "state": "Q159",
+      "capital": "Q649"
+    },
+    {
+      "state": "Q183",
+      "capital": "Q64"
+    },
+    {
+      "state": "Q184",
+      "capital": "Q2280"
+    },
+    {
+      "state": "Q189",
+      "capital": "Q1764"
+    },
+    {
+      "state": "Q191",
+      "capital": "Q1770"
+    },
+    {
+      "state": "Q20",
+      "capital": "Q585"
+    },
+    {
+      "state": "Q211",
+      "capital": "Q1773"
+    },
+    {
+      "state": "Q212",
+      "capital": "Q1899"
+    },
+    {
+      "state": "Q213",
+      "capital": "Q1085"
+    },
+    {
+      "state": "Q214",
+      "capital": "Q1780"
+    },
+    {
+      "state": "Q215",
+      "capital": "Q437"
+    },
+    {
+      "state": "Q217",
+      "capital": "Q21197"
+    },
+    {
+      "state": "Q218",
+      "capital": "Q19660"
+    },
+    {
+      "state": "Q219",
+      "capital": "Q472"
+    },
+    {
+      "state": "Q221",
+      "capital": "Q384"
+    },
+    {
+      "state": "Q222",
+      "capital": "Q19689"
+    },
+    {
+      "state": "Q224",
+      "capital": "Q1435"
+    },
+    {
+      "state": "Q225",
+      "capital": "Q11194"
+    },
+    {
+      "state": "Q228",
+      "capital": "Q1863"
+    },
+    {
+      "state": "Q229",
+      "capital": "Q3856"
+    },
+    {
+      "state": "Q230",
+      "capital": "Q994"
+    },
+    {
+      "state": "Q232",
+      "capital": "Q1520"
+    },
+    {
+      "state": "Q233",
+      "capital": "Q23800"
+    },
+    {
+      "state": "Q235",
+      "capital": "Q235"
+    },
+    {
+      "state": "Q236",
+      "capital": "Q23564"
+    },
+    {
+      "state": "Q237",
+      "capital": "Q237"
+    },
+    {
+      "state": "Q238",
+      "capital": "Q1848"
+    },
+    {
+      "state": "Q27",
+      "capital": "Q1761"
+    },
+    {
+      "state": "Q28",
+      "capital": "Q1781"
+    },
+    {
+      "state": "Q29",
+      "capital": "Q2807"
+    },
+    {
+      "state": "Q31",
+      "capital": "Q239"
+    },
+    {
+      "state": "Q32",
+      "capital": "Q1842"
+    },
+    {
+      "state": "Q33",
+      "capital": "Q1757"
+    },
+    {
+      "state": "Q34",
+      "capital": "Q1754"
+    },
+    {
+      "state": "Q36",
+      "capital": "Q270"
+    },
+    {
+      "state": "Q37",
+      "capital": "Q216"
+    },
+    {
+      "state": "Q38",
+      "capital": "Q220"
+    },
+    {
+      "state": "Q39",
+      "capital": "Q70"
+    },
+    {
+      "state": "Q40",
+      "capital": "Q1741"
+    },
+    {
+      "state": "Q41",
+      "capital": "Q1524"
+    },
+    {
+      "state": "Q43",
+      "capital": "Q3640"
+    },
+    {
+      "state": "Q45",
+      "capital": "Q597"
+    },
+    {
+      "state": "Q756617",
+      "capital": "Q1748"
+    },
+    {
+      "state": "Q1246",
+      "capital": "Q25270"
+    },
+    {
+      "state": "Q29999",
+      "capital": "Q727"
+    },
+    {
+      "state": "Q347",
+      "capital": "Q1844"
+    },
+    {
+      "state": "Q403",
+      "capital": "Q3711"
+    }
+  ],
+  "capitals": [
+    "Q64",
+    "Q70",
+    "Q84",
+    "Q90",
+    "Q216",
+    "Q220",
+    "Q235",
+    "Q237",
+    "Q239",
+    "Q270",
+    "Q384",
+    "Q437",
+    "Q472",
+    "Q585",
+    "Q597",
+    "Q649",
+    "Q727",
+    "Q994",
+    "Q1085",
+    "Q1435",
+    "Q1520",
+    "Q1524",
+    "Q1741",
+    "Q1748",
+    "Q1754",
+    "Q1757",
+    "Q1761",
+    "Q1764",
+    "Q1770",
+    "Q1773",
+    "Q1780",
+    "Q1781",
+    "Q1842",
+    "Q1844",
+    "Q1848",
+    "Q1863",
+    "Q1899",
+    "Q2280",
+    "Q2807",
+    "Q3640",
+    "Q3711",
+    "Q3856",
+    "Q11194",
+    "Q19660",
+    "Q19689",
+    "Q21197",
+    "Q23564",
+    "Q23800",
+    "Q25270"
+  ]
+}

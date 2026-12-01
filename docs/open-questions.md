@@ -46,3 +46,24 @@
     ohne `user`/`comment`, Phase 2 `lineage_key` für unbelegte Werte
     `wikidata:unreferenced` (ADR-0013). Kernkorrekturen M0 vor Phase 2
     (`docs/roadmap.md`).
+16. **Abweichungen in Testbed-Phase 1 (01.12.2026), zur Bestätigung:**
+    - Python 3.15 statt 3.12 (3.12 nicht installiert); Code ohne
+      3.13+-Merkmale geschrieben.
+    - Auswahlregel um „kein Auflösungsdatum (P576)“ ergänzt; sonst war das
+      historische Königreich Großbritannien mit London enthalten. Ergebnis:
+      49 Staaten, 49 Hauptstädte. Kosovo ist enthalten, weil Wikidata es als
+      souveränen Staat führt; transkontinentale Staaten nur, soweit
+      Wikidata P30 = Europa setzt. Die Regel ist reproduzierbar, aber
+      Wikidatas Sicht, nicht unsere.
+    - Zusätzlich P2044 (Höhe) abgerufen, damit Störfall 4 auf echten Daten
+      läuft.
+    - Cache speichert nicht das vollständige Item-JSON je Revision, sondern
+      nur die unveränderten Aussagen der fünf Eigenschaften (13,2 GB
+      Rohinhalt im Fenster, nicht sinnvoll lokal vorzuhalten). Für L0 ist
+      das Rohinhalt im Sinne von Schwachstelle 2; andere Eigenschaften
+      erfordern einen neuen Abruf.
+    - Ausgangszustand: Die letzte Revision vor Fensterbeginn wird als
+      `baseline` mitgeführt, sonst fehlen unveränderte Werte.
+    - Zeitfenster fest: 01.12.2016 bis 01.12.2026 (in `entities.json`).
+    - Datenverzeichnis per `LM_DATA_DIR` außerhalb des Repos, weil das Repo
+      in iCloud Drive liegt.
