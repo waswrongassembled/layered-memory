@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import derivers as dv  # noqa: E402
 
 POLL_SECONDS = 5
+WORKER_ACTOR = "00000000-0000-0000-0001-000000000003"
 
 
 def jsonb(v):
@@ -108,6 +109,7 @@ class Worker:
                 if worked % 200 == 0:
                     self.route()
             if routed == 0 and worked == 0 and self.idle():
+                self.release_if_settled()
                 return self.stats
 
     def run_forever(self):
@@ -119,6 +121,16 @@ class Worker:
             self.run_until_idle()
             for _ in self.conn.notifies(timeout=POLL_SECONDS, stop_after=1):
                 pass
+
+    def release_if_settled(self):
+        """Leerlauf: Release als letzter konsistenter Stand für Leser (ADR-0019)."""
+        with self.conn.cursor() as cur:
+            cur.execute("select release_if_settled(%s, %s)", (dv.SCOPE_PUBLIC, WORKER_ACTOR))
+            rel = cur.fetchone()[0]
+        self.conn.commit()
+        if rel is not None:
+            self.stats["releases"] += 1
+        return rel
 
     def idle(self):
         with self.conn.cursor() as cur:

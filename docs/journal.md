@@ -345,3 +345,44 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
 - Offen in M5: Wertvertrag umsetzen (Schwachstelle 5, ADR-0015),
   benannte Entscheidungsregel der Live-Schicht (Schwachstelle 7),
   Gating beim Lesen während einer Welle.
+
+## 01.12.2026 – M5 abgeschlossen: Wertvertrag, Entscheidungsregeln, Gating
+
+- **Wertvertrag (ADR-0015, Schwachstelle 5):** `schema/011_value_contracts.sql`
+  mit `term_contracts`, `unit_conversions`, `canonical_conditions`
+  (Regeln `year`, `number`, `quantity`), `values_equivalent` (`exact`,
+  `relative`, `set`). `record_claim_version` und Schattenvergleich nutzen
+  beides. Relative Toleranz vergleicht gegen den Anker der
+  Gleichwertigkeitskette, nicht gegen die Vorgängerin, sonst Drift (1.000 →
+  1.005 → 1.009 → 1.012 wäre jeweils < 1 %). Test `examples/06`: 300 K,
+  300.0 K und 26,85 °C eine Aussage, 310 K eine zweite.
+- Testbed: Vertrag für `place.population` (Stichtag → Jahr) ersetzt die
+  Regel aus `derivers.claim_conditions` nicht, macht sie aber in SQL
+  verbindlich. Werte bleiben exakt (#23).
+- **Entscheidungsregeln (ADR-0018, Schwachstelle 7):** `testbed/live.py`,
+  MCP-Werkzeuge `answer`, `list_rules`. Regeln `deriver_primary@1`,
+  `latest_recorded@1`, `most_lineages@1`, `most_lineages@2`.
+- **Gating (ADR-0019):** `schema/012_wave_gating.sql` mit `wave_status`
+  (für lm_reader, Allowlist erweitert) und `release_if_settled`; Worker legt
+  bei Leerlauf ein Release an; `query_claims`/`answer` mit `consistency`
+  (auto|live|release) und `read_from` je Zeile. Test `examples/07`.
+- **Messung** (`results/run-2026-12-01-m5.csv`, Lauf ohne Fremdlast):
+  Ergebnisse aller 120 Schritte identisch mit E1, Laufzeit +3 % (Summe
+  22,7 s statt 21,9 s, max 2,2 s). 119 Releases, 131.619
+  Mitgliedszeilen. Ein erster Lauf parallel zu den Kerntests zeigte bis
+  13 s je Schritt: Fremdlast auf derselben Instanz, nicht der Vertrag.
+  Lehre: Laufzeiten nur ohne parallele Tests messen.
+- **Abnahme M5** (`make testbed-m5`, auf Kopie):
+  - Schwachstelle 5: 1.506 Aussagen, alle Bedingungen kanonisch.
+  - Schwachstelle 7: 26 umstrittene Einwohnerzahlen. Befund: Die Regeln
+    unterscheiden sich auf diesen Daten kaum. `latest_recorded@1` stimmt
+    immer mit dem Ableiter überein (der wählt schon „belegt, dann
+    jüngste“); `most_lineages@1` entscheidet 25-mal nicht (1:1 Linien),
+    einmal anders (Prag 1880: 162.323 laut Ableiter, 350.000 aus zwei
+    Linien, davon eine unbelegt); `most_lineages@2` entscheidet dort
+    nicht. Umstrittene Werte sind hier fast immer Patt zweier Linien.
+  - Gating: mitten in der Welle (Wien ×10, ein Job gerechnet) liefert
+    `live` Einwohner 20.282.890 und keine Dichte (stale), `auto` aus dem
+    Release Einwohner 2.028.289 und Dichte 4.890 – zusammenpassend. Nach
+    der Welle neues Release, `auto` liest live.
+- Regression: M4-Abnahme, Rauchtest (10 Werkzeuge), fünf Störfälle grün.

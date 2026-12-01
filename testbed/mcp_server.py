@@ -47,12 +47,14 @@ def list_terms(prefix: str | None = None) -> list[dict]:
 @server.tool()
 def query_claims(term: str, subject: str | None = None, conditions: dict | None = None,
                  include_subterms: bool = False, include_contested: bool = True,
-                 as_of: str | None = None, limit: int = 200) -> list[dict]:
+                 as_of: str | None = None, limit: int = 200, consistency: str = "auto") -> list[dict]:
     """Typisierte Abfrage abgeleiteter Aussagen. term z. B. 'place.population',
     subject z. B. 'Q1741' (Wien), conditions z. B. {"point_in_time": "2024"}.
-    Jede Antwort enthält version_id; Herkunft über get_provenance."""
+    Jede Antwort enthält version_id und read_from; Herkunft über get_provenance.
+    consistency: auto (Standard; während einer Neuberechnung aus dem letzten
+    konsistenten Release), live (aktueller, evtl. halbfertiger Stand), release."""
     return session().query_claims(term, subject, conditions, include_subterms, include_contested,
-                                  as_of, limit)
+                                  as_of, limit, consistency)
 
 
 @server.tool()
@@ -73,6 +75,27 @@ def get_observations(term: str, subject: str | None = None, lineage: str | None 
                      only_current: bool = True, limit: int = 200) -> list[dict]:
     """Rohdaten (L0) zu Begriff und Entität, z. B. zum Nachrechnen."""
     return session().get_observations(term, subject, lineage, since, until, only_current, limit)
+
+
+@server.tool()
+def wave_status() -> dict:
+    """Läuft gerade eine Neuberechnung (Welle)? Zahlen offener Arbeit im eigenen Scope."""
+    return session().wave_status()
+
+
+@server.tool()
+def list_rules() -> list[dict]:
+    """Entscheidungsregeln der Live-Schicht mit Version (z. B. most_lineages@2)."""
+    return session().list_rules()
+
+
+@server.tool()
+def answer(term: str, subject: str, conditions: dict | None = None, rule: str | None = None,
+           strict: bool = False, consistency: str = "auto") -> list[dict]:
+    """Antwort mit Entscheidung nach benannter Regel (Standard deriver_primary@1).
+    Bei umstrittenen Aussagen alle Alternativen mit Linien; strict=True → keine
+    Entscheidung, wenn es Alternativen gibt. Die Regel steht in der Antwort."""
+    return session().answer(term, subject, conditions, rule, strict, consistency)
 
 
 @server.tool()

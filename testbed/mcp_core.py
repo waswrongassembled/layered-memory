@@ -86,11 +86,29 @@ class Session:
             args = (prefix, prefix + ".%")
         return to_json(self._read(sql + " order by id", args))
 
+    def wave_status(self):
+        return self._read("select wave_status(%s) as ws", (self.scope_id,))[0]["ws"]
+
+    def _release_for(self, consistency):
+        """Release, aus dem gelesen wird, oder None (= aktueller Stand). ADR-0019:
+        auto liest während einer Welle aus dem letzten automatischen Release."""
+        if consistency not in ("auto", "live", "release"):
+            raise ValueError(f"consistency muss auto|live|release sein, nicht {consistency}")
+        if consistency == "live":
+            return None
+        if consistency == "auto" and not self.wave_status()["wave_open"]:
+            return None
+        rows = self._read("""select id, label, created_at from releases where label like %s
+                              order by created_at desc limit 1""", ("auto:%",))
+        return rows[0] if rows else None
+
     def query_claims(self, term, subject=None, conditions=None, include_subterms=False,
-                     include_contested=True, as_of=None, limit=200):
+                     include_contested=True, as_of=None, limit=200, consistency="auto"):
         statuses = list(CURRENT if include_contested else ("active",))
         where = ["c.term_id = any(%(terms)s)"]
         args = {"limit": limit}
+        release = None if as_of is not None else self._release_for(consistency)
+        status_sql = "cv.status"
         if include_subterms:
             args["terms"] = [r["id"] for r in self._read(
                 """with recursive down(id) as (select id from terms where id = %s
@@ -109,12 +127,21 @@ class Session:
             where.append("""cv.recorded_at <= %(as_of)s and (cv.superseded_at is null or cv.superseded_at > %(as_of)s)
                             and cv.status <> 'retracted'""")
             args["as_of"] = as_of
+        elif release is not None:
+            # Stand zum Release: Mitglieder waren active/contested; Status aus den Kanten
+            where.append("""cv.id in (select claim_version_id from release_members
+                                       where release_id = %(release)s)""")
+            args["release"] = release["id"]
+            status_sql = """case when exists (select 1 from claim_inputs x where x.claim_version_id = cv.id
+                                                 and x.role = 'contradicts') then 'contested' else 'active' end"""
+            if not include_contested:
+                where.append(f"({status_sql}) = 'active'")
         else:
             where.append("cv.status = any(%(statuses)s)")
             args["statuses"] = statuses
         rows = self._read(f"""
             select c.id as claim_id, cv.id as version_id, c.term_id as term, c.subject, c.conditions,
-                   cv.value, cv.status, cv.confidence, cv.confidence_kind, cv.version,
+                   cv.value, {status_sql} as status, cv.confidence, cv.confidence_kind, cv.version,
                    d.name || '@' || d.version as deriver, cv.recorded_at
               from claims c
               join claim_versions cv on cv.claim_id = c.id
@@ -132,6 +159,10 @@ class Session:
                 e = ev.get(r["version_id"], {})
                 r["supporting_lineages"] = e.get("supporting_lineages", 0)
                 r["contradicting_lineages"] = e.get("contradicting_lineages", 0)
+        read_from = "as_of" if as_of is not None else (
+            f"release:{release['id']}" if release is not None else "live")
+        for r in rows:
+            r["read_from"] = read_from
         self._log_reads(r["version_id"] for r in rows)
         return to_json(rows)
 
@@ -180,6 +211,31 @@ class Session:
             select id, kind, term_id, conditions, lineage_key, observed_at, payload
               from observations where {' and '.join(where)}
              order by observed_at desc limit %(limit)s""", args))
+
+    # -- Live-Schicht (Schwachstelle 7) --------------------------------------
+    def list_rules(self):
+        import live
+        return live.list_rules()
+
+    def answer(self, term, subject, conditions=None, rule=None, strict=False, consistency="auto"):
+        """Entscheidung zur Anfragezeit nach benannter Regel, mit Alternativen."""
+        import live
+        live.parse_rule(rule)  # unbekannte Regel vor dem Lesen ablehnen
+        claims = self.query_claims(term, subject, conditions, consistency=consistency)
+        out = []
+        for c in claims:
+            inputs = self._read("""
+                select ci.role, ci.input_observation_id as observation_id, o.lineage_key as lineage,
+                       o.observed_at, o.payload
+                  from claim_inputs ci left join observations o on o.id = ci.input_observation_id
+                 where ci.claim_version_id = %s order by ci.id""", (c["version_id"],))
+            alts = live.build_alternatives(term, c["value"], inputs)
+            d = live.decide(alts, rule, strict)
+            d.update(claim_id=c["claim_id"], version_id=c["version_id"], term=c["term"],
+                     subject=c["subject"], conditions=c["conditions"], status=c["status"],
+                     deriver=c["deriver"], read_from=c["read_from"])
+            out.append(d)
+        return to_json(out)
 
     # -- Schreiben (nur Episoden) -------------------------------------------
     def record_episode(self, task, approach, result, success=None):

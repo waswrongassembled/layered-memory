@@ -104,6 +104,7 @@ make testbed-crash # Absturztest (M2-Abnahme)
 make testbed-replay # Phase 5: monatsweise abspielen + Prüfungen → testbed/results/
 make testbed-mcp   # M4-Abnahme: 10 Fragen, Schwachstelle 6, MCP-Rauchtest
 make testbed-faults # Phase 6: fünf Störfälle
+make testbed-m5    # M5-Abnahme: Wertvertrag, Entscheidungsregeln, Gating
 make viz           # Ansicht erzeugen und im Browser öffnen
 
 # MCP-Server (stdio) in Claude Code einbinden; Scope/Akteur per LM_SCOPE/LM_ACTOR

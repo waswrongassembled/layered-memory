@@ -6,6 +6,10 @@ MCP-Server über die drei Testdomänen. Grundlage: `docs/testbed-plan.md`,
 sie lassen sich erst nach M1 (Umfang Wikidata) und M3 (Laufzeit je
 Schritt) seriös schätzen.
 
+**Status 01.12.2026:** M0–M5 abgeschlossen (Belege in `docs/journal.md`,
+Messdaten in `testbed/results/`). Nächster Schritt M6; braucht
+Modellaufrufe, also Budget und Freigabe.
+
 Jeder Meilenstein endet mit grünem `scripts/test.sh`, einem Eintrag in
 `docs/journal.md` und, wo eine Entscheidung fiel, einem ADR.
 
