@@ -13,7 +13,7 @@ insert into derivers (id, name, version, kind) values
 insert into term_contracts (term_id, condition_rules) values
     ('t6.conductivity', '{"temperature": {"op": "quantity", "unit": "K", "digits": 2},
                           "point_in_time": {"op": "year", "unless": "precision"}}');
-insert into term_contracts (term_id, value_equality, value_path, tolerance) values
+insert into term_contracts (term_id, value_equality, value_path, cutoff_tolerance) values
     ('t6.population', 'relative', '{amount}', 0.01);
 insert into term_contracts (term_id, value_equality, value_path) values
     ('t6.members', 'set', '{items}');

@@ -1,6 +1,7 @@
 # ADR-0015: Value contract per term
 
-Status: accepted (2026-12-01, open-questions #5, #14, #20)
+Status: accepted (2026-12-01, open-questions #5, #14, #20); point 2 amended by
+ADR-0022 (two tolerances)
 
 ## Context
 Two places have so far compared exactly: the identity of a claim

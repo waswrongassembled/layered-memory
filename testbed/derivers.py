@@ -18,7 +18,13 @@ SCOPE_PUBLIC = "00000000-0000-0000-0000-000000000001"
 RANKING_SUBJECT = "capitals:europe"
 RANKING_FROM_YEAR = 2010
 GROWTH_SPAN_YEARS = 10
-CONTEST_THRESHOLD = 0.01  # Abweichung über 1 % → Widerspruch (testbed-plan, Phase 3)
+CONTEST_THRESHOLD = 0.01  # default agreement tolerance: > 1 % apart → contradiction (testbed plan, phase 3)
+# Agreement tolerance per term from term_contracts (ADR-0022), loaded by register()
+AGREEMENT = {}
+
+
+def agreement_tolerance(term):
+    return AGREEMENT.get(term, CONTEST_THRESHOLD)
 
 # Einheiten auf Wikidata-Items; nur geprüfte Einträge (wbgetentities, 01.12.2026).
 # Unbekannte Einheiten werden nicht umgerechnet, sondern verworfen.
@@ -173,7 +179,7 @@ def compute_current_value(tgt, observations):
         if o is primary:
             continue
         if tgt.term in QUANTITY_TERMS:
-            same = pv == v or (pv != 0 and abs(v - pv) / abs(pv) <= CONTEST_THRESHOLD)
+            same = pv == v or (pv != 0 and abs(v - pv) / abs(pv) <= agreement_tolerance(tgt.term))
         else:
             same = v == pv
         if same:
@@ -433,4 +439,6 @@ def register(conn):
                 cur.execute("""insert into subscriptions (deriver_id, on_event, term_id, include_subterms)
                                values (%s, %s, %s, false) on conflict do nothing""",
                             (ids[d.name], on_event, term))
+        cur.execute("select term_id, agreement_tolerance from term_contracts where agreement_tolerance is not null")
+        AGREEMENT.update({t: float(x) for t, x in cur.fetchall()})
     return ids

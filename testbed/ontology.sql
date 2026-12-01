@@ -54,3 +54,11 @@ on conflict (term_id) do nothing;
 insert into actors (id, kind, display_name)
 values ('00000000-0000-0000-0001-000000000003', 'service', 'testbed-worker')
 on conflict (id) do nothing;
+
+-- Two tolerances (ADR-0022, schema/018): values within 1 % support each
+-- other; early cutoff stays exact so the loss-free check stays exact.
+update term_contracts set value_path = '{amount}', agreement_tolerance = 0.01
+ where term_id = 'place.population';
+insert into term_contracts (term_id, value_path, agreement_tolerance) values
+    ('place.area', '{amount}', 0.01), ('place.elevation', '{amount}', 0.01)
+on conflict (term_id) do nothing;

@@ -58,7 +58,7 @@ def observation_value(term, payload):
 
 def _same(term, a, b):
     if term in dv.QUANTITY_TERMS and isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        return a == b or (a != 0 and abs(b - a) / abs(a) <= dv.CONTEST_THRESHOLD)
+        return a == b or (a != 0 and abs(b - a) / abs(a) <= dv.agreement_tolerance(term))
     return a == b
 
 

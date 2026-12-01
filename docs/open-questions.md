@@ -221,6 +221,10 @@
     carry-forward) and the loss-free check per contract instead of
     exact. Measurement for this in M6: How many recomputations does a
     cutoff tolerance save, and does it change answers?
+    → **Decided 2026-12-01:** two tolerances (`agreement_tolerance`,
+    `cutoff_tolerance`), loss-free check per contract, measure the effect in M6.
+    New ADR, ADR-0015 amended.
+    Implemented: ADR-0022, schema/018.
 24. **Decision rules do not act on derived values (M5,
     ADR-0018):** `answer` with `latest_recorded@1` can return a
     different population figure for Vienna, but the density stays computed from the
@@ -231,6 +235,3 @@
     actually need it in M6.
     → **Decided 2026-12-01:** (a) flag, (b) only on demand
     from M6.
-23. → (Addendum to #23) **Decided 2026-12-01:** two tolerances (`agreement_tolerance`,
-    `cutoff_tolerance`), loss-free check per contract, measure the effect in M6.
-    New ADR, ADR-0015 amended.
