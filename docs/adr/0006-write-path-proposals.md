@@ -1,6 +1,6 @@
 # ADR-0006: Schreibpfad – Vorschlag, Prüfung, Übernahme
 
-Status: vorgeschlagen
+Status: angenommen (01.12.2026)
 
 ## Entscheidung
 - Modelle schreiben nie direkt Aussagen, sondern `proposals` mit zitierter

@@ -42,3 +42,7 @@
     irreversibler Werkzeuge (MemTX → Schwachstellen 6 und 8), gestufte
     Gültigkeitszustände (PACMI). Details und Begründung in
     `docs/research/`; Entscheidung je Übernahme als ADR.
+15. **Abweichungen vom Testbed-Plan (entschieden 01.12.2026):** Phase 1
+    ohne `user`/`comment`, Phase 2 `lineage_key` für unbelegte Werte
+    `wikidata:unreferenced` (ADR-0013). Kernkorrekturen M0 vor Phase 2
+    (`docs/roadmap.md`).

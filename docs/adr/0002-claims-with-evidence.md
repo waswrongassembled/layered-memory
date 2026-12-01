@@ -1,6 +1,6 @@
 # ADR-0002: Aussagen mit Evidenz statt Wahrheiten
 
-Status: vorgeschlagen
+Status: angenommen (01.12.2026)
 
 ## Kontext
 Ein Wissensspeicher, der "Fakten" speichert, muss entscheiden, was wahr ist.

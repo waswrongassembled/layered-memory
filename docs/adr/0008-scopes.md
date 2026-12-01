@@ -1,6 +1,6 @@
 # ADR-0008: Scopes mit Hierarchie, Kanten nur nach oben
 
-Status: vorgeschlagen
+Status: angenommen (01.12.2026)
 
 ## Kontext
 Ein gemeinsames, wachsendes Gedächtnis darf Wissen aus Projekt A nicht bei

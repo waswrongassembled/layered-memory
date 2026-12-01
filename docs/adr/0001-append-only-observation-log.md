@@ -1,6 +1,6 @@
 # ADR-0001: Unveränderliches Beobachtungslog als Wahrheit
 
-Status: vorgeschlagen
+Status: angenommen (01.12.2026)
 
 ## Entscheidung
 Alles, was das System nicht exakt selbst reproduzieren kann, ist eine

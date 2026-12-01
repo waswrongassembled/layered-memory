@@ -73,3 +73,55 @@ geänderte Grundlage nicht im Antwortkontext steht. Eingetragen in
 
 **Offen für den Auftraggeber**: siehe Bericht am Ende der Sitzung und
 `docs/roadmap.md`, Abschnitt „Entscheidungen“.
+
+## 01.12.2026 – Entscheidungen des Auftraggebers, A1 behoben
+
+**Entschieden:** (1) Datenschutz Wikidata wie empfohlen → ADR-0013.
+(2) M0 vor Testbed-Phase 2, Scope-Lücke sofort schließen. (4) ADRs 0001,
+0002, 0003, 0006, 0008, 0011 angenommen. (5) `scripts/test.sh` bleibt
+Kerntest, `make test` ab M2.
+
+**A1 behoben.** `schema/004_function_privileges.sql`: Ausführungsrecht
+auf alle Funktionen für `PUBLIC` und `lm_reader` entzogen, auch für
+künftige Funktionen; `lm_reader` bekommt nur lesende Funktionen zurück;
+`invalidate_dependents` mit festem `search_path`. Ursache war neben dem
+`grant` in `003` das Standardrecht von `PUBLIC` auf Funktionen.
+Regressionstest `examples/03_function_privileges.sql`: ohne `004` rot
+(„lm_reader durfte ausführen: select invalidate_dependents…“), mit `004`
+grün. Der Trigger-Pfad (Rückzug → Welle) läuft weiter. Offen: Eine
+eigene Worker-Rolle mit Schreibrechten gibt es noch nicht; bis M2 schreibt
+der DB-Eigentümer.
+
+**Offen (3): Empfehlung zu A4 „Abbruch bei unverändertem Wert“.**
+Vorbild: „early cutoff“ in inkrementellen Build-Systemen. Vorschlag:
+- Markierung bleibt wie in ADR-0003 sofort transitiv `stale` (Leser sehen
+  nichts Veraltetes als aktuell).
+- Ergibt die Neuberechnung einer Aussage denselben Wert und Status, wird
+  trotzdem eine neue Version mit den neuen Kanten geschrieben (Herkunft
+  bleibt ehrlich).
+- Ein Abhängiger, dessen geänderte Eingaben alle „gleichwertig ersetzt“
+  sind, wird nicht neu berechnet, sondern bekommt eine neue Version mit
+  gleichem Wert und umgehängten Kanten, ohne Aufruf des Ableiters. Damit
+  bricht die Welle dort ab, und `provenance()` zeigt auf die aktuellen
+  Wurzeln.
+- Nur zulässig für Ableiter, die ausschließlich Werte ihrer Eingaben lesen.
+  Ableiter, die Herkunftslinien lesen (`current_value` mit `contested`,
+  `supported_finding`), deklarieren das und werden immer neu berechnet.
+- „Gleich“ zunächst exakter JSON-Vergleich, später Wertvertrag je Begriff
+  (Schwachstelle 5).
+- Abschaltbar, damit die Kaskaden-Ablation (M6) mit und ohne messen kann.
+Verworfen: alte Version weiterverwenden (Herkunft zeigt dann auf
+zurückgezogene Wurzeln); Abhängige gar nicht markieren (widerspricht
+ADR-0003).
+
+**Offen (6): Wo Kosten entstehen.** Nur bei Modellaufrufen; Datenquellen
+und Postgres kosten außer Rechenzeit und Platte nichts (OpenAlex- und
+OSV-Bedingungen noch nicht geprüft):
+- M6 Kaskaden-Ablation: festes Antwortmodell über alle Arme und Fragen.
+- M8 Wissenschaft: Extraktion je Paper (zwei Extraktoren laut
+  Schwachstelle 2), Relevanzprüfung je Beleg (Schwachstelle 1).
+- M9 MemDerive: festes externes Antwortmodell des Benchmarks (GPT-5.6
+  Sol); laut Paper zweistellige Dollarbeträge je Lauf und System (nur
+  Zusammenfassung gelesen).
+Beträge erst nach Festlegung von Fragenzahl bzw. Themenausschnitt
+schätzbar; keine Preise aus dem Gedächtnis.

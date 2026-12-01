@@ -1,6 +1,6 @@
 # ADR-0011: Postgres zuerst
 
-Status: vorgeschlagen
+Status: angenommen (01.12.2026)
 
 ## Entscheidung
 Log, Graph, Outbox, Prüfwarteschlange, Volltext und Vektoren (pgvector) in

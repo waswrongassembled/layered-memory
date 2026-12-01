@@ -1,6 +1,6 @@
 # ADR-0003: Abhängigkeitsgraph und ereignisgesteuerte Neuberechnung
 
-Status: vorgeschlagen
+Status: angenommen (01.12.2026)
 
 ## Kontext
 Gespeicherte Schlussfolgerungen veralten unbemerkt, wenn sich ihre Grundlage

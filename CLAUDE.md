@@ -69,7 +69,8 @@ Plan und Gegenmaßnahmen zu den 8 bekannten Schwachstellen:
 - Abweichungen vom Plan und offene Fragen in `docs/open-questions.md`, nicht
   stillschweigend entscheiden.
 - Kleine Commits mit lauffähigem Stand, Messages auf Deutsch.
-  `scripts/test.sh` muss nach jedem Commit grün sein.
+  `scripts/test.sh` (Kerntest, ohne Netz) muss nach jedem Commit grün
+  sein; ab M2 zusätzlich `make test` (Python-Tests, Testbed-Testfälle).
 - Dokumente auf Deutsch, Code und Bezeichner auf Englisch.
 - Datenschutz: keine personenbezogenen Daten in `public`-Scope, Logs oder
   Embeddings; beim Abruf externer Daten nur holen, was gebraucht wird.
@@ -100,6 +101,7 @@ automatisch mitgetestet.
 | `schema/001_core.sql` | Tabellen |
 | `schema/002_functions.sql` | Trigger, Router, Invalidierung, Prüfpipeline, Herkunft |
 | `schema/003_rls.sql` | Row-Level-Security je Scope |
+| `schema/004_…` ff. | Änderungen, je Thema eine Datei |
 | `examples/` | Durchgespielte Szenarien mit `assert` (= Tests) |
 | `docs/testbed-plan.md` | Testbed, Schwachstellen, Engpassmessung |
 | `docs/open-questions.md` | Offene Entscheidungen |

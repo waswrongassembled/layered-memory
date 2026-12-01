@@ -217,6 +217,19 @@ Abnahme:
 
 ## Entscheidungen, die vor oder während M0/M1 fallen müssen
 
+Stand 01.12.2026: 1, 2, 4, 5 entschieden (siehe Spalte), 3 und 6 offen.
+
+| # | Frage | Entscheidung |
+|---|---|---|
+| 1 | Datenschutz Wikidata | `user`/`comment` weglassen, `wikidata:unreferenced` (ADR-0013) |
+| 2 | M0 vor Testbed-Phase 2 | ja; A1 sofort umgesetzt (`schema/004`) |
+| 3 | Abbruch bei unverändertem Wert | offen, Empfehlung siehe `docs/journal.md` 01.12.2026 |
+| 4 | ADR-Status | 0001, 0002, 0003, 0006, 0008, 0011 angenommen |
+| 5 | Testregel | `scripts/test.sh` Kerntest ohne Netz, zusätzlich `make test` ab M2 |
+| 6 | Budget Modellaufrufe | offen |
+
+Ursprüngliche Fragen:
+
 1. Datenschutz Wikidata (Review A2): `user`/`comment` weglassen und
    `wikidata:unreferenced` als eine Linie, oder gesalzener Hash?
 2. M0 vor Testbed-Phase 2 (Empfehlung) oder Befunde erst messen lassen?
