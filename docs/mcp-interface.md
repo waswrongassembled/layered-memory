@@ -1,59 +1,59 @@
-# MCP-Schnittstelle
+# MCP interface
 
-Der MCP-Server ist die einzige Zugriffsstelle für Modelle. Der Scope kommt aus
-der Sitzung (Authentifizierung), nie aus einem Werkzeugparameter. Jede Antwort
-enthält IDs und Versionen, damit Zitate prüfbar sind.
+The MCP server is the only access point for models. The scope comes from the
+session (authentication), never from a tool parameter. Every response
+contains IDs and versions so that citations can be checked.
 
-## Lesen
+## Reading
 
 ### `query_claims`
-Typisierte Abfrage, kein Freitext.
+Typed query, no free text.
 
-| Parameter | Typ | Bedeutung |
+| Parameter | Type | Meaning |
 |---|---|---|
-| `term` | string | Begriff der Ontologie, Unterbegriffe optional |
-| `subject` | string? | z. B. `material:X` |
-| `conditions` | object? | Filter auf Bedingungen, z. B. `{"temperature_K": 300}` |
-| `as_of` | datetime? | Wissensstand zu einem Zeitpunkt |
-| `release` | uuid? | statt `as_of`: eingefrorener Stand |
-| `include_contested` | bool | Standard `true` |
+| `term` | string | Ontology term, subterms optional |
+| `subject` | string? | e.g. `material:X` |
+| `conditions` | object? | Filter on conditions, e.g. `{"temperature_K": 300}` |
+| `as_of` | datetime? | State of knowledge at a point in time |
+| `release` | uuid? | instead of `as_of`: frozen state |
+| `include_contested` | bool | Default `true` |
 
-Antwort je Treffer: `claim_id`, `version_id`, `value`, `conditions`,
+Response per hit: `claim_id`, `version_id`, `value`, `conditions`,
 `status`, `confidence`, `confidence_kind`, `supporting_lineages`,
 `contradicting_lineages`, `deriver`, `recorded_at`.
 
 ### `get_provenance`
-`version_id` → Ableitungspfad bis zu den Beobachtungen (Ableiter, Rolle,
-Herkunftslinie). Inhalte von Beobachtungen nur, wenn im Scope sichtbar.
+`version_id` → derivation path down to the observations (deriver, role,
+lineage). Observation contents only if visible in the scope.
 
 ### `get_observations`
-Gezielter Zugriff auf Rohdaten (`term`, `subject`, Zeitraum, `lineage`).
-Gedacht für die Live-Schicht und zum Nachrechnen.
+Targeted access to raw data (`term`, `subject`, time range, `lineage`).
+Intended for the live layer and for recomputation.
 
 ### `get_history`
-`claim_id` → alle Versionen mit Status und Zeitpunkten.
+`claim_id` → all versions with status and timestamps.
 
 ### `list_terms`
-Ausschnitt der Ontologie, damit das Modell gültige Begriffe kennt.
+Excerpt of the ontology, so the model knows valid terms.
 
-## Schreiben (nur Vorschläge)
+## Writing (proposals only)
 
 ### `propose_claim`
 `term`, `subject`, `conditions`, `value`, `evidence`
-(`[{kind, id, role}]`, Pflicht). Antwort: `proposal_id` und Ergebnis der
-Prüfungen (`accepted`/`rejected`/`needs_review`) mit Begründung.
+(`[{kind, id, role}]`, mandatory). Response: `proposal_id` and the result of
+the checks (`accepted`/`rejected`/`needs_review`) with a reason.
 
 ### `record_episode`
-Nach Abschluss einer Aufgabe: Aufgabe, Vorgehen, Ergebnis, Erfolgsmaß.
-Landet als Beobachtung `episode` im Scope der Sitzung, Inhalt verschlüsselt,
-falls personenbezogen.
+After a task is finished: task, approach, result, success measure.
+Stored as an `episode` observation in the session's scope, content encrypted
+if it contains personal data.
 
 ### `report_contradiction`
-`version_id` + widersprechende Evidenz. Erzeugt einen Vorschlag, keine
-direkte Änderung.
+`version_id` + contradicting evidence. Creates a proposal, not a direct
+change.
 
-## Nicht vorgesehen
+## Not provided
 
-Kein Werkzeug zum direkten Schreiben, Ändern oder Löschen von Aussagen. Kein
-Freitext-Suchwerkzeug als Standard; eine Ähnlichkeitssuche (`find_similar`)
-liefert nur IDs, die anschließend typisiert abgefragt werden.
+No tool for directly writing, changing or deleting claims. No free-text
+search tool as the default; a similarity search (`find_similar`) returns only
+IDs, which are then queried in a typed way.

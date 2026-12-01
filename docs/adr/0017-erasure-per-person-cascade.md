@@ -1,60 +1,63 @@
-# ADR-0017: Löschung mit Schlüssel je Person und Kaskade
+# ADR-0017: Erasure with a key per person and cascade
 
-Status: angenommen (01.12.2026, open-questions #10; Punkt 3 bestätigt 01.12.2026). Präzisiert
-ADR-0009, schließt Review A3 erst mit Punkt 3.
+Status: accepted (2026-12-01, open-questions #10; point 3 confirmed
+2026-12-01). Refines ADR-0009, closes review A3 only with point 3.
 
-## Kontext
-ADR-0009: Löschen = Schlüssel vernichten + abhängige Versionen auf
-`retracted`. Zwei Lücken: (a) Episoden mit mehreren Personen haben einen
-Schlüssel, die Löschung einer Person trifft alle; (b) Review A3:
-abgeleitete Werte liegen im Klartext in `claim_versions.value` und
-`derivation_runs.output`; `retracted` blendet aus, löscht nicht.
+## Context
+ADR-0009: erasing = destroy the key + set dependent versions to
+`retracted`. Two gaps: (a) episodes with several people have one key, so the
+erasure of one person hits all; (b) review A3: derived values sit in
+plaintext in `claim_versions.value` and `derivation_runs.output`;
+`retracted` hides, it does not delete.
 
-## Entscheidung
-1. **Schlüssel je betroffener Person** (nicht je Episode). Eine Episode
-   mit mehreren Personen speichert den personenbezogenen Inhalt je Person
-   getrennt verschlüsselt; nicht personenbezogener Teil bleibt lesbar.
-2. **Kaskade wie jede Korrektur:** Löschung schreibt eine
-   `retraction`-Beobachtung, die die betroffene Beobachtung überholt. Damit
-   läuft die normale Invalidierung; Abhängige werden neu berechnet (ohne
-   die gelöschte Eingabe) oder zurückgezogen.
-3. **Abgeleitete Inhalte physisch entfernen (bestätigt 01.12.2026):**
-   Versionen und Ableitungsläufe, die transitiv von der gelöschten
-   Beobachtung abhängen, werden nach der Neuberechnung physisch gelöscht
-   (`value`, `output`; Zeilen bleiben als Hülle mit Antrags-ID für die
-   Nachvollziehbarkeit). Begründung: L1…Ln sind aus L0 neu berechenbar
-   (ADR-0001), Append-only gilt nur für L0.
+## Decision
+1. **Key per affected person** (not per episode). An episode with several
+   people stores the personal content separately encrypted per person; the
+   non-personal part stays readable.
+2. **Cascade like any correction:** erasure writes a `retraction`
+   observation that supersedes the affected observation. This triggers the
+   normal invalidation; dependents are recomputed (without the erased input)
+   or retracted.
+3. **Physically remove derived content (confirmed 2026-12-01):** versions
+   and derivation runs that depend transitively on the erased observation
+   are physically deleted after the recomputation (`value`, `output`; rows
+   stay as a shell with the request ID for traceability). Reason: L1…Ln can
+   be recomputed from L0 (ADR-0001), append-only applies only to L0.
 
-## Umsetzung (01.12.2026)
-`schema/015_erasure.sql`, Test `examples/09_erasure.sql`:
-`request_erasure` (Schlüssel vernichtet, Rückzugs-Beobachtungen mit
-demselben Schlüssel, damit auch zurückgezogene Versionen mit kopiertem
-Wert erfasst werden) und `purge_erasure` (nach der Neuberechnung; lehnt
-ab, solange eine aktuelle Version abhängt). Entfernt werden Wert,
-Ableitungsergebnis, Subjekt/Bedingungen vollständig betroffener
-Aussagen, Prüfeinträge (auch `shadow_diff` von Schattenversionen und
-deren Läufe), Cache-Vektoren. Nachvollziehbar bleibt: dass gelöscht wurde,
-wann, mit welchem Antrag (`erasure_request_id`). Kein Inhaltshash:
-Hashes kleiner Werte sind durch Durchprobieren umkehrbar
-(Sicherheitsbefund, schema/016). Läufe werden über ihre Eingaben
-(`derivation_run_inputs`, schema/017) gefunden, auch Schattenläufe ohne
-Abweichung; geleert nur, wenn keine nicht betroffene Version darauf
-zeigt. Nach dem Entfernen wird `subject_ref` geleert, damit Antrag und
-Person nicht mehr verknüpft sind.
-`data_keys.subject_ref` hält eine pseudonyme Personenreferenz.
+## Implementation (2026-12-01)
+`schema/015_erasure.sql`, test `examples/09_erasure.sql`:
+`request_erasure` (key destroyed, retraction observations with the same key,
+so that retracted versions with a copied value are also covered) and
+`purge_erasure` (after the recomputation; refuses as long as a current
+version depends on it). Removed are value, derivation output,
+subject/conditions of fully affected claims, review items (also
+`shadow_diff` of shadow versions and their runs), cache vectors. What stays
+traceable: that erasure happened, when, with which request
+(`erasure_request_id`). No content hash: hashes of small values can be
+reversed by brute force (security finding, schema/016). Runs are found via
+their inputs (`derivation_run_inputs`, schema/017), including shadow runs
+without deviation; emptied only if no unaffected version points to them.
+After the removal `subject_ref` is cleared so that request and person are no
+longer linked.
+`data_keys.subject_ref` holds a pseudonymous person reference.
 
-## Folgen
-+ Löschung einer Person trifft nur sie; A3 geschlossen.
-+ Kein Sonderweg: Löschung nutzt Invalidierung und Prüfungen.
-− Ausnahme vom Append-only für abgeleitete Schichten; Herkunft dieser
-  Versionen ist danach nur noch als Hülle sichtbar.
-− Releases (ADR-0012), die gelöschte Versionen enthalten, sind danach
-  nicht mehr vollständig reproduzierbar; sie werden als geändert
-  markiert.
+Known limit: shadow runs created before schema/017 have no recorded inputs
+and are not found by `purge_erasure`. No database of this project contains
+such runs with personal inputs (only public Wikidata testbeds; erasure was
+introduced together with 015–017). A database that ran shadow derivers on
+personal data before 017 would need a one-off cleanup of those runs.
 
-## Verworfen
-- Schlüssel je Episode: löscht Fremde mit.
-- Abgeleitete Werte mit dem Schlüssel der Eingabe verschlüsseln
-  (Alternative aus A3): bei Eingaben mehrerer Personen braucht ein Wert
-  mehrere Schlüssel; Rechnen auf verschlüsselten Werten ist nicht
-  vorgesehen. Bleibt Option, falls Punkt 3 rechtlich nicht genügt.
+## Consequences
++ Erasure of one person hits only that person; A3 closed.
++ No special path: erasure uses invalidation and checks.
+− Exception to append-only for derived layers; the provenance of these
+  versions is afterwards visible only as a shell.
+− Releases (ADR-0012) that contain erased versions are afterwards no longer
+  fully reproducible; they are marked as changed.
+
+## Rejected alternatives
+- Key per episode: erases third parties too.
+- Encrypt derived values with the key of the input (alternative from A3):
+  with inputs from several people a value needs several keys; computing on
+  encrypted values is not planned. Remains an option if point 3 is not
+  legally sufficient.

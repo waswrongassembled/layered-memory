@@ -1,57 +1,58 @@
-# ADR-0019: Während einer Welle aus dem letzten konsistenten Release lesen
+# ADR-0019: Read from the last consistent release during a wave
 
-Status: angenommen (01.12.2026, Roadmap M5, Schwachstelle 8 Teil 4, MemTX)
+Status: accepted (2026-12-01, roadmap M5, weakness 8 part 4, MemTX)
 
-## Kontext
-Eine Welle (neue Beobachtung → Router → Jobs nach Tiefe) braucht im
-Testbed bis zu 2,2 s je Monatsschritt. In dieser Zeit sieht ein Leser
-einen Mischstand: Die Einwohnerzahl ist neu, die Dichte noch alt, oder
-eine Aussage fehlt ganz, weil ihre Version `stale` ist und
-`query_claims` nur `active`/`contested` liefert. Einen solchen Stand gab
-es nie. MemTX nennt das Gating von Lesezugriffen während der Prüfung;
-der Testbed-Plan (Schwachstelle 8) sieht das Lesen aus dem letzten
-konsistenten Release vor. Releases gibt es seit ADR-0012.
+## Context
+A wave (new observation → router → jobs by depth) takes up to 2.2 s per
+monthly step in the testbed. During that time a reader sees a mixed state:
+the population figure is new, the density still old, or a claim is missing
+entirely because its version is `stale` and `query_claims` returns only
+`active`/`contested`. Such a state never existed. MemTX calls this gating of
+read access during validation; the testbed plan (weakness 8) provides for
+reading from the last consistent release. Releases exist since ADR-0012.
 
-## Entscheidung
-1. `wave_status(scope)` (schema/012) zählt unverarbeitete Outbox-Ereignisse,
-   offene und fehlgeschlagene Jobs und `stale`-Versionen im Scope und
-   seinen Vorfahren. Welle offen = Outbox oder Jobs offen. lm_reader ruft
-   `wave_status()` ohne Parameter auf; der Scope kommt aus `app.scope`
-   (schema/013, nach Sicherheitsbefund: mit Parameter ließ sich die
-   Aktivität fremder Scopes abfragen). Jobs selbst sieht lm_reader nicht.
-2. Der Worker legt bei Leerlauf mit `release_if_settled` ein Release
-   `auto:<Zeit>` an, nur wenn sich seit dem letzten Release eine Version
-   geändert hat.
-3. `query_claims` und `answer` haben `consistency`:
-   `auto` (Standard; Welle offen → letztes `auto:`-Release, sonst live),
-   `live` (aktueller Stand, auch halbfertig), `release` (immer Release).
-   Jede Zeile trägt `read_from` (`live` | `release:<id>` | `as_of`).
-4. Status im Release-Modus: aus den Kanten (contradicts → contested), nicht
-   der heutige Status der Version (die kann inzwischen `stale` sein).
-5. Fehlgeschlagene Jobs halten die Welle nicht offen; ihre `stale`-Versionen
-   fehlen im nächsten Release und werden in `wave_status` gemeldet.
+## Decision
+1. `wave_status(scope)` (schema/012) counts unprocessed outbox events, open
+   and failed jobs and `stale` versions in the scope and its ancestors. Wave
+   open = outbox or jobs open. lm_reader calls `wave_status()` without a
+   parameter; the scope comes from `app.scope` (schema/013, after a security
+   finding: with a parameter the activity of foreign scopes could be
+   queried). lm_reader does not see jobs themselves.
+2. When idle, the worker creates a release `auto:<time>` with
+   `release_if_settled`, only if a version has changed since the last
+   release.
+3. `query_claims` and `answer` have `consistency`:
+   `auto` (default; wave open → last `auto:` release, otherwise live),
+   `live` (current state, even half-finished), `release` (always release).
+   Every row carries `read_from` (`live` | `release:<id>` | `as_of`).
+4. Status in release mode: from the edges (contradicts → contested), not the
+   current status of the version (which may have become `stale` in the
+   meantime).
+5. Failed jobs do not keep the wave open; their `stale` versions are missing
+   from the next release and are reported in `wave_status`.
 
-## Folgen
-+ Leser bekommen während einer Welle einen Stand, den es wirklich gab, und
-  sehen, woher er stammt.
-+ Read-Sets (ADR zu Schwachstelle 6) protokollieren die Release-Versionen.
-  Ändern die sich, meldet der Trigger die Episode wie bisher.
-− Release hält alle aktuellen Versionen als Zeilen. Im Testbed ~1.100 je
-  Release, je Monatsschritt eins: 119 Releases, 131.619 Zeilen nach dem
-  Abspielen; Laufzeit +3 % gegenüber E1. Im Großen zu teuer; dann Wasserzeichen
-  (`claims_as_of` mit Zeitpunkt) statt Mitgliederliste. Messen, bevor
-  umgebaut wird.
-− Bei globaler Welle liest jeder Leser alt, auch für Aussagen, die die
-  Welle gar nicht berührt. Feiner (nur betroffene Aussagen aus dem
-  Release) ist möglich, aber erst nötig, wenn Wellen lang werden.
-− Dauerhaft offene Welle (Worker steht) → Leser bekommen ein immer älteres
-  Release. `wave_status` macht das sichtbar; ein Schutzschalter fehlt noch.
+## Consequences
++ During a wave readers get a state that really existed, and see where it
+  comes from.
++ Read sets (ADR on weakness 6) record the release versions. If those
+  change, the trigger reports the episode as before.
+− A release holds all current versions as rows. In the testbed ~1,100 per
+  release, one per monthly step: 119 releases, 131,619 rows after replay;
+  runtime +3 % compared with E1. Too expensive at scale; then a watermark
+  (`claims_as_of` with a point in time) instead of a member list. Measure
+  before rebuilding.
+− With a global wave every reader reads old data, even for claims the wave
+  does not touch at all. Finer (only affected claims from the release) is
+  possible, but only needed once waves become long.
+− Permanently open wave (worker stopped) → readers get an ever older
+  release. `wave_status` makes that visible; a circuit breaker is still
+  missing.
 
-## Verworfen
-- Lesen sperren, bis die Welle fertig ist: blockiert Agenten, bei Domäne 3
-  (breite Abhängigkeiten) potenziell lange.
-- `stale`-Versionen mitliefern und markieren: Mischstand bleibt, nur
-  sichtbar; reicht als Option `live`, nicht als Standard.
-- Eine Snapshot-Transaktion (REPEATABLE READ) je Leser: Welle besteht aus
-  vielen Transaktionen, ein Snapshot mitten in der Welle ist trotzdem
-  Mischstand.
+## Rejected alternatives
+- Block reads until the wave is done: blocks agents, potentially for long
+  in domain 3 (broad dependencies).
+- Return `stale` versions and mark them: the mixed state remains, merely
+  visible; suffices as the option `live`, not as the default.
+- One snapshot transaction (REPEATABLE READ) per reader: a wave consists of
+  many transactions, a snapshot in the middle of the wave is still a mixed
+  state.

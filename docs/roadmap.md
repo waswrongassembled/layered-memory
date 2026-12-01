@@ -1,244 +1,245 @@
 # Roadmap
 
-Stand 01.12.2026. Vom heutigen Konzeptstand bis zu einem nutzbaren
-MCP-Server über die drei Testdomänen. Grundlage: `docs/testbed-plan.md`,
-`docs/review-2026-12-01.md`, `docs/research/`. Zeitangaben fehlen bewusst;
-sie lassen sich erst nach M1 (Umfang Wikidata) und M3 (Laufzeit je
-Schritt) seriös schätzen.
+As of 2026-12-01. From the current concept state to a usable MCP server
+across the three test domains. Basis: `docs/testbed-plan.md`,
+`docs/review-2026-12-01.md`, `docs/research/`. Time estimates are
+deliberately absent; they can only be made reliably after M1 (scope of
+Wikidata) and M3 (runtime per step).
 
-**Status 01.12.2026:** M0–M5 abgeschlossen (Belege in `docs/journal.md`,
-Messdaten in `testbed/results/`). Nächster Schritt M6; braucht
-Modellaufrufe, also Budget und Freigabe.
+**Status 2026-12-01:** M0–M5 complete (evidence in `docs/journal.md`,
+measurement data in `testbed/results/`). Next step M6; it needs model
+calls, so budget and approval.
 
-Jeder Meilenstein endet mit grünem `scripts/test.sh`, einem Eintrag in
-`docs/journal.md` und, wo eine Entscheidung fiel, einem ADR.
+Each milestone ends with a green `scripts/test.sh`, an entry in
+`docs/journal.md` and, where a decision was made, an ADR.
 
-## Überblick
+## Overview
 
 ```
-M0 Kernkorrekturen ─┐
-M1 Wikidata holen ──┴─▶ M2 L0 + Ableiter + Worker ─▶ M3 Abspielen + Prüfen ─▶ E1
+M0 Core fixes ──────┐
+M1 Fetch Wikidata ──┴─▶ M2 L0 + derivers + worker ─▶ M3 Replay + checks ─▶ E1
                                                        │
-                          M4 MCP minimal + Read-Sets ◀─┘
+                          M4 Minimal MCP + read sets ◀─┘
                                    │
-                          M5 Störfälle + Schwachstellen 5/6/7
+                          M5 Fault scenarios + weaknesses 5/6/7
                                    │
-                          M6 Kaskaden-Ablation Domäne 1 ─▶ E2 (wichtigste)
+                          M6 Cascade ablation domain 1 ─▶ E2 (most important)
                                    │
-                          M7 Domäne Sicherheit (OSV) ─▶ E3 Engpassbericht
+                          M7 Security domain (OSV) ─▶ E3 bottleneck report
                                    │
-                          M8 Domäne Wissenschaft ─▶ E4 Unabhängigkeit
+                          M8 Science domain ─▶ E4 independence
                                    │
-                          M9 MemDerive-Anbindung ─▶ E5
+                          M9 MemDerive integration ─▶ E5
                                    │
-                          M10 Nutzbarer MCP-Server
+                          M10 Usable MCP server
 ```
 
-## Meilensteine
+## Milestones
 
-### M0 – Kernkorrekturen vor dem Testbed
+### M0 – Core fixes before the testbed
 
-Warum zuerst: Mehrere Befunde aus dem Review würden die Messungen des
-Testbeds verfälschen. Ohne A5 ist die Rautenmessung ein Artefakt, ohne A7
-ist die Herkunftsprüfung trivial grün, ohne A4 misst die Kaskaden-Ablation
-fehlende Abbruchregeln statt der Kaskade, ohne A8 ist Störfall 5 nicht
-durchführbar.
+Why first: several findings from the review would distort the testbed's
+measurements. Without A5 the diamond measurement is an artefact, without
+A7 the provenance check is trivially green, without A4 the cascade
+ablation measures missing stop rules instead of the cascade, without A8
+fault scenario 5 cannot be run.
 
-Inhalt (`schema/004_…` ff.): A1 Rechte von `lm_reader`, A5 Jobtiefe
-`max`, A7 einheitliche Regel „überholt“, A9 `retract_claim`, A8
-Schattenpfad, Job-Lease (C10). A4 (Abbruch bei unverändertem Wert) und A3
-(Löschung abgeleiteter Inhalte) jeweils erst als ADR, dann umsetzen.
+Content (`schema/004_…` ff.): A1 rights of `lm_reader`, A5 job depth
+`max`, A7 uniform "superseded" rule, A9 `retract_claim`, A8 shadow path,
+job lease (C10). A4 (stop on unchanged value) and A3 (erasure of derived
+content) each first as an ADR, then implement.
 
-Abnahme:
-- Regressionstest je Befund in `examples/03_…` ff., zuerst rot, dann grün.
-- A1: `lm_reader` kann keine schreibende Funktion ausführen.
-- A5: Raute A → B → C, A → C: C wird nach B berechnet.
-- A7: Korrektur ohne `retraction` nimmt die alte Beobachtung aus
+Acceptance:
+- Regression test per finding in `examples/03_…` ff., first red, then
+  green.
+- A1: `lm_reader` cannot execute any writing function.
+- A5: diamond A → B → C, A → C: C is computed after B.
+- A7: a correction without `retraction` removes the old observation from
   `claim_evidence`.
 
-Abhängigkeiten: keine. Läuft parallel zu M1.
+Dependencies: none. Runs in parallel with M1.
 
-### M1 – Wikidata holen (Testbed Phase 1)
+### M1 – Fetch Wikidata (testbed phase 1)
 
-Inhalt: `testbed/fetch.py`, `entities.json`, Manifest. Vorab Probelauf an
-2–3 Items, Größe je Revision messen, hochrechnen (Review B8).
-Datenschutz nach Review A2: `user` und `comment` nicht abrufen.
+Content: `testbed/fetch.py`, `entities.json`, manifest. Beforehand a trial
+run on 2–3 items, measure size per revision, extrapolate (review B8).
+Privacy per review A2: do not fetch `user` and `comment`.
 
-Abnahme:
-- Auswahlregel „europäische Staaten“ im Manifest festgeschrieben.
-- Erneuter Lauf lädt nichts nach (Cache).
-- Höchstens 1 Anfrage/s, User-Agent mit Kontakt.
-- **Halt und Bericht:** Entitäten, Revisionen, Änderungen im Strom, Größe
-  auf Platte.
+Acceptance:
+- Selection rule "European states" fixed in the manifest.
+- A second run downloads nothing new (cache).
+- At most 1 request/s, User-Agent with contact.
+- **Stop and report:** entities, revisions, changes in the stream, size
+  on disk.
 
-Abhängigkeiten: Freigabe durch Auftraggeber; Entscheidung zu A2.
+Dependencies: approval by the client; decision on A2.
 
-### M2 – L0-Abbildung, Ableiter, echter Worker (Phasen 2–4)
+### M2 – L0 mapping, derivers, real worker (phases 2–4)
 
-Inhalt: `testbed/ontology.sql`, Abbildung Strom → `observations`, L1/L2-
-Ableiter, `testbed/worker.py` mit `FOR UPDATE SKIP LOCKED`, Warteregel
-„Eingabe `stale`“, `NOTIFY` + Polling.
+Content: `testbed/ontology.sql`, mapping stream → `observations`, L1/L2
+derivers, `testbed/worker.py` with `FOR UPDATE SKIP LOCKED`, wait rule
+"input `stale`", `NOTIFY` + polling.
 
-Abnahme:
-- Ein Monat eingespielt, keine offenen Jobs, keine `stale`-Aussagen.
-- Worker-Absturz mitten in der Welle: nach Neustart gleicher Endstand.
-- Python-Unittests je Ableiter laufen ohne Netz.
+Acceptance:
+- One month loaded, no open jobs, no `stale` claims.
+- Worker crash in the middle of a wave: same end state after restart.
+- Python unit tests per deriver run without network.
 
-Abhängigkeiten: M0, M1.
+Dependencies: M0, M1.
 
-### M3 – Abspielen und Prüfen (Phase 5)
+### M3 – Replay and checks (phase 5)
 
-Inhalt: `testbed/replay.py`, Vergleichs-DB `lm_ref`, vier Prüfungen,
-`testbed/results/run-<datum>.csv`, erster Engpassbericht.
+Content: `testbed/replay.py`, reference DB `lm_ref`, four checks,
+`testbed/results/run-<date>.csv`, first bottleneck report.
 
-Abnahme:
-- Verlustfreiheit und Herkunft in allen Schritten grün.
-- Extraktionsprobe (Review B7) grün.
-- Laufzeit je Schritt protokolliert.
+Acceptance:
+- Loss-free and provenance checks green in all steps.
+- Extraction check (review B7) green.
+- Runtime per step logged.
 
-**Entscheidungspunkt E1 – Laufzeitgrenze und erster Engpass.** Grenzwert
-aus dem ersten Lauf festlegen (Plan: Annahme ≤ 5 s je Monat). Wenn schon
-Domäne 1 die Grenze reißt: vor M7 Bündelung prototypisch einbauen, nicht
-erst dort.
+**Decision point E1 – runtime limit and first bottleneck.** Set the limit
+from the first run (plan: assumption ≤ 5 s per month). If domain 1
+already exceeds the limit: build batching as a prototype before M7, not
+only there.
 
-### M4 – MCP minimal mit Read-Sets (Phase 7 + Schwachstelle 6)
+### M4 – Minimal MCP with read sets (phase 7 + weakness 6)
 
-Vorgezogen, weil Schwachstelle 6 (kritisch) ohne MCP-Server nicht testbar
-ist und M6 eine Antwortschicht braucht.
+Brought forward because weakness 6 (critical) cannot be tested without an
+MCP server and M6 needs an answer layer.
 
-Inhalt: `query_claims`, `get_provenance`, `get_history`; Scope aus der
-Sitzung; Read-Set je Sitzung protokolliert; `record_episode` übernimmt das
-Read-Set als Kanten. Vorab: Python-MCP-SDK und Version festlegen und
-prüfen (Review C14).
+Content: `query_claims`, `get_provenance`, `get_history`; scope from the
+session; read set logged per session; `record_episode` takes over the
+read set as edges. Beforehand: fix and verify the Python MCP SDK and its
+version (review C14).
 
-Abnahme:
-- Zehn Fragen aus `testbed/questions.md`: Werte und Revisions-IDs stimmen
-  mit `provenance()` überein.
-- Testfall Schwachstelle 6: Rückzug einer gelesenen Aussage markiert die
-  Episode als betroffen.
-- Lesen über die Rolle `lm_reader` (nicht als Superuser).
+Acceptance:
+- Ten questions from `testbed/questions.md`: values and revision IDs
+  match `provenance()`.
+- Test case weakness 6: retracting a claim that was read marks the
+  episode as affected.
+- Reading via the role `lm_reader` (not as superuser).
 
-Abhängigkeiten: M3.
+Dependencies: M3.
 
-### M5 – Störfälle und Schwachstellen 5, 7 (Phase 6)
+### M5 – Fault scenarios and weaknesses 5, 7 (phase 6)
 
-Inhalt: fünf Störfälle; Wertvertrag je Begriff (Schwachstelle 5, aus
-StateFuse); benannte Entscheidungsregel in der Live-Schicht
-(Schwachstelle 7); Gating bei Lesen während einer Welle (MemTX).
+Content: five fault scenarios; value contract per term (weakness 5, from
+StateFuse); named decision rule in the live layer (weakness 7); gating
+when reading during a wave (MemTX).
 
-Abnahme: alle fünf Störfälle mit erwartetem Ergebnis; Testfälle der
-Schwachstellen 5 und 7 aus dem Testbed-Plan grün.
+Acceptance: all five fault scenarios with the expected result; test cases
+for weaknesses 5 and 7 from the testbed plan green.
 
-Abhängigkeiten: M4.
+Dependencies: M4.
 
-### M6 – Kaskaden-Ablation Domäne 1
+### M6 – Cascade ablation domain 1
 
-Inhalt: drei Arme (aus, nur direkte Abhängige, vollständig) × zwei
-Bedingungen (geänderte Grundlage im Antwortkontext enthalten / nicht
-enthalten). Festes Antwortmodell, Fragen nach abgeleiteten Werten
-(Dichte, Wachstum, Rangliste) über die Zeit. Zielgrößen: Rate veralteter
-Antworten, Refresh/Preservation (wie MemDerive), falsche Gewissheit (wie
-StateFuse). Vergleichsarm: alle Rohwerte mit Quelle, Modell entscheidet.
-Versuchsplan vor der Messung als ADR festschreiben (Hypothese,
-Stichprobengröße, Test, Abbruchkriterium).
+Content: three arms (off, direct dependents only, full) × two conditions
+(changed basis included in the answer context / not included). Fixed
+answering model, questions about derived values (density, growth,
+ranking) over time. Target measures: rate of stale answers,
+refresh/preservation (as in MemDerive), false certainty (as in
+StateFuse). Comparison arm: all raw values with source, model decides.
+Fix the experimental design as an ADR before the measurement (hypothesis,
+sample size, test, stopping criterion).
 
-**Entscheidungspunkt E2 – trägt das Kernargument?** Das ist die
-wichtigste Messung des Projekts (open-questions #13).
-- Kaskade verbessert Antworten deutlich, wenn die Grundlage nicht im
-  Kontext steht → Argument hält, weiter mit M7.
-- Kein Effekt, auch nicht ohne Grundlage im Kontext → Kernargument
-  wackelt. Anhalten, Positionierung überarbeiten (Nutzen dann nur
-  Nachvollziehbarkeit und korrekter Zustand), Aufwand für M7–M9 neu
-  bewerten.
-- Effekt nur bei großer Tiefe → in M7 gezielt prüfen, dort sind die Ketten
-  tiefer.
+**Decision point E2 – does the core argument hold?** This is the most
+important measurement of the project (open-questions #13).
+- Cascade clearly improves answers when the basis is not in the context →
+  argument holds, continue with M7.
+- No effect, even without the basis in the context → core argument
+  wobbles. Stop, revise the positioning (benefit then only traceability
+  and correct state), re-evaluate the effort for M7–M9.
+- Effect only at great depth → test specifically in M7, where the chains
+  are deeper.
 
-Abhängigkeiten: M5. Externe Modellaufrufe → Budget und Freigabe nötig.
+Dependencies: M5. External model calls → budget and approval needed.
 
-### M7 – Domäne Software-Sicherheit (OSV)
+### M7 – Software security domain (OSV)
 
-Inhalt: `testbed/security/` nach Plan; Bündelung (Schwachstelle 8) mit und
-ohne messen; Engpassbericht auf 10- und 100-fach vervielfältigtem Graphen.
-Vorab: Formate der OSV-Exporte und Ökosystem (npm oder PyPI) festlegen und
-prüfen.
+Content: `testbed/security/` per plan; measure batching (weakness 8) with
+and without; bottleneck report on a graph multiplied 10-fold and
+100-fold. Beforehand: fix and verify the formats of the OSV exports and
+the ecosystem (npm or PyPI).
 
-Abnahme: allgemeine Prüfungen grün; Rückzug einer Schwachstelle löst genau
-die `transitively_affected` darüber auf; Gegenprobe gegen OSV-API.
+Acceptance: general checks green; retracting a vulnerability resolves
+exactly the `transitively_affected` above it; cross-check against the OSV
+API.
 
-**Entscheidungspunkt E3 – trägt Postgres?** Engpassbericht entscheidet:
-weiter mit Postgres, Bündelung als Standard, AGE als Lese-Index für
-rekursive Suche oder (erst danach) Datalog/inkrementelle Materialisierung.
-Reihenfolge nach Review B1 als ADR.
+**Decision point E3 – does Postgres hold?** The bottleneck report
+decides: continue with Postgres, batching as default, AGE as a read index
+for recursive search or (only after that) Datalog/incremental
+materialisation. Order per review B1 as an ADR.
 
-Abhängigkeiten: M6 (E2 nicht negativ), M0.
+Dependencies: M6 (E2 not negative), M0.
 
-### M8 – Domäne Wissenschaft (OpenAlex + Retraction Watch)
+### M8 – Science domain (OpenAlex + Retraction Watch)
 
-Inhalt: `testbed/science/` nach Plan; einziger Modell-Ableiter
-(`paper_claim`); Schwachstelle 1 (Relevanzprüfung der Evidenz),
-2 (Extraktion als L1, zwei Extraktoren), 3 (Herkunft als Graph).
-Vorab: Zugang und Lizenz der Retraction-Watch-Daten und OpenAlex-
-Bedingungen prüfen (Review C13); Datenschutzfrage Autorenbezug (Review A2).
+Content: `testbed/science/` per plan; the only model deriver
+(`paper_claim`); weakness 1 (relevance check of evidence), 2 (extraction
+as L1, two extractors), 3 (provenance as a graph). Beforehand: check
+access and licence of the Retraction Watch data and the OpenAlex terms
+(review C13); privacy question on author linkage (review A2).
 
-Abnahme: allgemeine Prüfungen grün; zweiter Lauf ohne neue Modellaufrufe;
-Testfälle der Schwachstellen 1–3 grün.
+Acceptance: general checks green; second run without new model calls;
+test cases for weaknesses 1–3 green.
 
-**Entscheidungspunkt E4 – bringt die Zählung unabhängiger Linien etwas?**
-Messung 3 des Plans: Werden zurückgezogene Befunde früher erkannt, wenn
-Linien statt Belege gezählt werden? Das ist der zweite Kern der
-Positionierung. Kein Effekt → Positionierung um diesen Punkt kürzen.
+**Decision point E4 – does counting independent lineages help?**
+Measurement 3 of the plan: are retracted findings detected earlier when
+lineages rather than citations are counted? This is the second core of
+the positioning. No effect → shorten the positioning by this point.
 
-Abhängigkeiten: M7.
+Dependencies: M7.
 
-### M9 – MemDerive-Anbindung
+### M9 – MemDerive integration
 
-Inhalt: Adapter, der Aussagen und Ableitungspfade als k = 15
-Kontexteinträge mit Ereignis-IDs liefert; Extraktion der
-natürlichsprachlichen Ereignisse über den Modell-Ableiter aus M8.
-Vergleich mit BM25 als Maßstab.
+Content: adapter that delivers claims and derivation paths as k = 15
+context entries with event IDs; extraction of the natural-language events
+via the model deriver from M8. Comparison with BM25 as the yardstick.
 
-**Entscheidungspunkt E5 – Anbindung lohnt?** Vorab klären: Daten
-dauerhaft verfügbar und lizenziert (bisher nur anonymer Host); Kosten des
-festen externen Antwortmodells. Ohne beides: zurückstellen, nicht
-improvisieren.
+**Decision point E5 – is the integration worthwhile?** Clarify
+beforehand: data permanently available and licensed (so far only an
+anonymous host); cost of the fixed external answering model. Without
+both: postpone, do not improvise.
 
-Abhängigkeiten: M8 (Extraktor).
+Dependencies: M8 (extractor).
 
-### M10 – Nutzbarer MCP-Server über drei Domänen
+### M10 – Usable MCP server across three domains
 
-Inhalt: vollständige Schnittstelle nach `docs/mcp-interface.md`
-(`get_observations`, `list_terms`, `propose_claim`, `report_contradiction`,
-`record_episode`), Prüfpipeline mit Relevanzprüfung, Scope aus der
-Authentifizierung, Lesen aus Release während einer Welle, Gating.
+Content: complete interface per `docs/mcp-interface.md`
+(`get_observations`, `list_terms`, `propose_claim`,
+`report_contradiction`, `record_episode`), review pipeline with relevance
+check, scope from authentication, reading from a release during a wave,
+gating.
 
-Abnahme:
-- Je Domäne zehn feste Fragen mit korrekter Herkunft.
-- Vorschlag mit echten, aber unpassenden Belegen wird abgelehnt
-  (Schwachstelle 1).
-- Scope-Tests: kein Zugriff auf fremde Scopes, auch nicht per Direkt-ID
-  (MemClaw-Fehlerklasse).
-- Lastprobe mit den Größen aus E3.
+Acceptance:
+- Ten fixed questions per domain with correct provenance.
+- A proposal with real but unsuitable evidence is rejected (weakness 1).
+- Scope tests: no access to foreign scopes, not even by direct ID
+  (MemClaw error class).
+- Load test with the sizes from E3.
 
-## Entscheidungen, die vor oder während M0/M1 fallen müssen
+## Decisions that must be made before or during M0/M1
 
-Stand 01.12.2026: 1, 2, 4, 5 entschieden (siehe Spalte), 3 und 6 offen.
+As of 2026-12-01: 1, 2, 4, 5 decided (see column), 3 and 6 open.
 
-| # | Frage | Entscheidung |
+| # | Question | Decision |
 |---|---|---|
-| 1 | Datenschutz Wikidata | `user`/`comment` weglassen, `wikidata:unreferenced` (ADR-0013) |
-| 2 | M0 vor Testbed-Phase 2 | ja; A1 sofort umgesetzt (`schema/004`) |
-| 3 | Abbruch bei unverändertem Wert | offen, Empfehlung siehe `docs/journal.md` 01.12.2026 |
-| 4 | ADR-Status | 0001, 0002, 0003, 0006, 0008, 0011 angenommen |
-| 5 | Testregel | `scripts/test.sh` Kerntest ohne Netz, zusätzlich `make test` ab M2 |
-| 6 | Budget Modellaufrufe | offen |
+| 1 | Privacy Wikidata | omit `user`/`comment`, `wikidata:unreferenced` (ADR-0013) |
+| 2 | M0 before testbed phase 2 | yes; A1 implemented immediately (`schema/004`) |
+| 3 | Stop on unchanged value | open, recommendation see `docs/journal.md` 2026-12-01 |
+| 4 | ADR status | 0001, 0002, 0003, 0006, 0008, 0011 accepted |
+| 5 | Test rule | `scripts/test.sh` core test without network, additionally `make test` from M2 |
+| 6 | Budget for model calls | open |
 
-Ursprüngliche Fragen:
+Original questions:
 
-1. Datenschutz Wikidata (Review A2): `user`/`comment` weglassen und
-   `wikidata:unreferenced` als eine Linie, oder gesalzener Hash?
-2. M0 vor Testbed-Phase 2 (Empfehlung) oder Befunde erst messen lassen?
-3. Abbruch bei unverändertem Wert (A4): ADR mit welcher Variante?
-4. Status der ADRs 0001, 0002, 0003, 0006, 0008, 0011 auf „angenommen“?
-5. Testregel: `scripts/test.sh` als schneller Kerntest plus `make test`
-   (Review B5)?
-6. Budget für externe Modellaufrufe in M6, M8, M9.
+1. Privacy Wikidata (review A2): omit `user`/`comment` and treat
+   `wikidata:unreferenced` as one lineage, or salted hash?
+2. M0 before testbed phase 2 (recommendation) or let the findings be
+   measured first?
+3. Stop on unchanged value (A4): ADR with which variant?
+4. Status of ADRs 0001, 0002, 0003, 0006, 0008, 0011 to "accepted"?
+5. Test rule: `scripts/test.sh` as a fast core test plus `make test`
+   (review B5)?
+6. Budget for external model calls in M6, M8, M9.

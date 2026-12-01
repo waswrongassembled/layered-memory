@@ -1,20 +1,20 @@
-# ADR-0002: Aussagen mit Evidenz statt Wahrheiten
+# ADR-0002: Claims with evidence instead of truths
 
-Status: angenommen (01.12.2026)
+Status: accepted (2026-12-01)
 
-## Kontext
-Ein Wissensspeicher, der "Fakten" speichert, muss entscheiden, was wahr ist.
-Bei empirischem Wissen kann er das nicht.
+## Context
+A knowledge store that stores "facts" has to decide what is true.
+For empirical knowledge it cannot.
 
-## Entscheidung
-- Gespeichert wird: Aussage + Bedingungen + Kanten mit Rolle
+## Decision
+- What is stored: claim + conditions + edges with a role
   (`derived_from`, `supports`, `contradicts`, `condition`).
-- Gibt es widersprechende Kanten, ist die Version `contested`. Widersprüche
-  werden nicht geglättet und nicht per Mehrheit entschieden.
-- Logische Identität einer Aussage = (Typ, Subjekt, Bedingungen). Dieselbe
-  Eigenschaft unter anderen Bedingungen ist eine andere Aussage.
-- Jede Version hat Konfidenz mit Art (`deterministic`/`calibrated`/`raw`).
+- If contradicting edges exist, the version is `contested`. Contradictions
+  are not smoothed over and not settled by majority.
+- Logical identity of a claim = (type, subject, conditions). The same
+  property under different conditions is a different claim.
+- Every version has a confidence with a kind (`deterministic`/`calibrated`/`raw`).
 
-## Folgen
-+ Ehrlich gegenüber Unsicherheit, gut für kalibriertes "weiß ich nicht".
-− Antworten werden komplexer; die Live-Schicht muss sie verständlich machen.
+## Consequences
++ Honest about uncertainty, good for a calibrated "I don't know".
+− Answers become more complex; the live layer has to make them understandable.

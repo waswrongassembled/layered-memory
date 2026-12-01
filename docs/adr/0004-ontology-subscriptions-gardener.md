@@ -1,24 +1,23 @@
-# ADR-0004: Abonnements über Ontologie, Gärtner und Stichproben
+# ADR-0004: Subscriptions over an ontology, gardener and spot checks
 
-Status: vorgeschlagen
+Status: proposed
 
-## Kontext
-Korrekturen bestehender Daten laufen über vorhandene Kanten. Neue Daten haben
-noch keine Kante. Beim Wetter ist das trivial (Gitterzelle), beim Wissen nicht:
-Eine Beobachtung kann mehrere Fachgebiete berühren.
+## Context
+Corrections to existing data travel along existing edges. New data has no
+edge yet. For weather this is trivial (grid cell), for knowledge it is not:
+one observation can touch several fields.
 
-## Entscheidung
-Drei Mechanismen mit abnehmender Präzision:
-1. **Abonnements:** Ableiter abonnieren Begriffe der Ontologie
-   (inkl. Unterbegriffe). Beobachtungen und Aussagen werden beim Schreiben
-   verschlagwortet. Der Router stellt zu wie PubSub-Topics.
-2. **Gärtner:** sucht per Ähnlichkeit nach Aussagen, die betroffen sein
-   könnten, aber kein passendes Abonnement haben. Treffer → Prüfeintrag,
-   bestätigte Treffer → neue Kante bzw. neues Abonnement. Der Graph wird
-   mit der Zeit dichter.
-3. **Stichproben:** zufällige Aussagen komplett neu ableiten. Abweichung =
-   Alarm, dass eine Kante fehlt.
+## Decision
+Three mechanisms with decreasing precision:
+1. **Subscriptions:** derivers subscribe to terms of the ontology
+   (including sub-terms). Observations and claims are tagged when written.
+   The router delivers like PubSub topics.
+2. **Gardener:** searches by similarity for claims that might be affected
+   but have no matching subscription. Hit → review item, confirmed hits →
+   new edge or new subscription. The graph becomes denser over time.
+3. **Spot checks:** fully re-derive random claims. Deviation = alarm that an
+   edge is missing.
 
-## Folgen
-− Die Ontologie ist eine inhaltliche Festlegung und muss gepflegt werden.
-  Sie ist der kritischste Teil des Systems (siehe open-questions.md).
+## Consequences
+− The ontology is a commitment about content and must be maintained.
+  It is the most critical part of the system (see open-questions.md).

@@ -1,94 +1,92 @@
 # StateFuse
 
-„StateFuse: Deterministic Conflict-Preserving Memory for Multi-Agent
-Systems“, arXiv 2607.05844, v1 vom 07.07.2026, cs.AI/cs.CL/cs.MA. Keine
-Begutachtung angegeben.
+"StateFuse: Deterministic Conflict-Preserving Memory for Multi-Agent
+Systems", arXiv 2607.05844, v1 of 2026-07-07, cs.AI/cs.CL/cs.MA. No peer
+review stated.
 
-## Kernmechanismus
+## Core mechanism
 
-- Unveränderliches Log von Operationen mit vier Objektarten
-  (Abschnitt 3.2): Evidence, Claim (Schlüssel Namespace + Subjekt +
-  Prädikat; Wert, Konfidenz, Zeitstempel, Evidenzverweise, Herkunft),
-  Retraction, Decision. Entscheidungen ändern nie den Wahrheitszustand.
-- Merge ist reine Mengenvereinigung (Abschnitt 3.3), damit replikat-
-  unabhängig.
-- **Materialisierung:** aktive Claims je Schlüssel gruppieren; bei
-  funktionalen Prädikaten mit mehr als einem Wert entsteht ein
-  `ConflictSet`. Zurückgezogene Claims kommen nie in einen Konflikt.
-- **Zwei Arten Rückzug:** exakt (eine Behauptung über `claim_id`) oder
-  semantisch (`claim_ref`, alle gleichwertigen Behauptungen, auch später
-  eintreffende). „No-resurrection“: Ein Rückzug, der vor seinem Ziel
-  eintrifft, unterdrückt es trotzdem.
-- **Identität:** `claim_ref` ist ein deterministischer Schlüssel aus
-  Claim-Schlüssel und einem je Prädikat registrierten Wertvertrag
-  (`normalize`, `equal`, funktional oder mehrwertig). Ein Prüfwerkzeug
-  stellt sicher, dass diese Funktionen deterministisch sind. Konkrete
-  Normalisierungsregeln: nicht gefunden.
-- **Projektion** (Abschnitt 3.4): `build_view(state, constraints,
-  resolver)` liefert gewählte Claims, ungelöste Konflikte und Begründungen.
-  Resolver dürfen wählen, sich enthalten oder geschlossen scheitern, aber
-  das Basisgedächtnis nie ändern. Ein optionaler Modell-Resolver ist auf
-  strukturiertes JSON beschränkt; ungültige Ausgaben bleiben ungelöst.
-- Kein bitemporales Modell (Ordnung über `op_id`). Keine Zählung
-  unabhängiger Quellen.
+- Immutable log of operations with four object types (Section 3.2):
+  Evidence, Claim (key namespace + subject + predicate; value, confidence,
+  timestamp, evidence references, provenance), Retraction, Decision.
+  Decisions never change the truth state.
+- Merge is pure set union (Section 3.3), hence replica-independent.
+- **Materialisation:** group active claims by key; for functional
+  predicates with more than one value a `ConflictSet` arises. Retracted
+  claims never enter a conflict.
+- **Two kinds of retraction:** exact (one assertion via `claim_id`) or
+  semantic (`claim_ref`, all equivalent assertions, including ones arriving
+  later). "No-resurrection": a retraction that arrives before its target
+  suppresses it anyway.
+- **Identity:** `claim_ref` is a deterministic key made of the claim key and
+  a value contract registered per predicate (`normalize`, `equal`,
+  functional or multi-valued). A checking tool ensures that these functions
+  are deterministic. Concrete normalisation rules: not found.
+- **Projection** (Section 3.4): `build_view(state, constraints,
+  resolver)` returns chosen claims, unresolved conflicts and rationales.
+  Resolvers may choose, abstain or fail closed, but never change the base
+  memory. An optional model resolver is restricted to structured JSON;
+  invalid outputs remain unresolved.
+- No bitemporal model (ordering via `op_id`). No counting of independent
+  sources.
 
-## Evaluation und Ergebnisse
+## Evaluation and results
 
-- Konfliktteilmenge von MemoryAgentBench, 282 Aufgaben (Tabelle 3).
-  Konservativer StateFuse 64,9 % Genauigkeit, gleich wie einfaches
-  Multi-Value-Register und Roh-Log; aggressive Variante 97,5 % wie
-  „latest write“. Konflikt-Recall 100 % gegen 0 % beim Roh-Log.
-- Synthetische Agentenschleife (50 Aufgaben, Tabelle 4): konservative
-  Varianten nach Prüfung 100 % Erfolg, 0 % falsche Gewissheit;
-  „latest write“ 60 % und 40 % falsche Gewissheit.
-- Ablation Rückzugshandle (13 Korrekturaufgaben, Tabelle 5):
-  `claim_id` 76,9 %, `claim_ref` 100 %.
-- Ausdrücklich von den Autoren: Explizite Konfliktobjekte schlagen starke
-  flache Mehrwert-Darstellungen bei der Antwortgenauigkeit nicht; der
-  Nutzen liegt bei falscher Gewissheit und Nachvollziehbarkeit.
+- Conflict subset of MemoryAgentBench, 282 tasks (Table 3). Conservative
+  StateFuse 64.9 % accuracy, same as a simple multi-value register and raw
+  log; aggressive variant 97.5 % like "latest write". Conflict recall 100 %
+  vs. 0 % for the raw log.
+- Synthetic agent loop (50 tasks, Table 4): conservative variants after
+  checking 100 % success, 0 % false certainty; "latest write" 60 % and
+  40 % false certainty.
+- Ablation of retraction handle (13 correction tasks, Table 5):
+  `claim_id` 76.9 %, `claim_ref` 100 %.
+- Stated explicitly by the authors: explicit conflict objects do not beat
+  strong flat multi-value representations on answer accuracy; the benefit
+  lies in false certainty and traceability.
 
-## Was wir übernehmen
+## What we adopt
 
-- **Wertvertrag je Begriff** für Schwachstelle 5: Je Ontologie-Begriff
-  `normalize`, `equal` (mit Toleranzklasse) und funktional/mehrwertig
-  registrieren; daraus ein kanonischer Schlüssel. Das ersetzt den
-  exakten JSON-Vergleich in `claims (… conditions)` und den 1-%-Schwellwert
-  in `current_value` (Testbed Phase 3) durch eine benannte Regel je
-  Begriff. Determinismus der Funktionen prüfen wie bei StateFuse.
-- **Semantischer Rückzug mit No-resurrection:** Ein Rückzug auf einen
-  kanonischen Schlüssel statt auf eine Beobachtungs-ID unterdrückt auch
-  später eintreffende gleiche Werte. Relevant für Domäne 1 (Vandalismus,
-  der mehrfach wiederkehrt) und Domäne 3 (zurückgezogene Schwachstelle,
-  die über einen anderen Melder erneut kommt). Muss bewusst entschieden
-  werden, weil es eine Unterdrückung künftiger Beobachtungen ist → ADR.
-- **Resolver dürfen sich enthalten und nie schreiben:** Bestätigt
-  Schwachstelle 7. Die Live-Schicht bekommt dieselbe Signatur: Regel,
-  Ergebnis oder Enthaltung, Begründung, Alternativen.
-- **Falsche Gewissheit als Messgröße** neben Genauigkeit, für Phase 7 und
-  die Kaskaden-Ablation.
+- **Value contract per term** for weakness 5: register `normalize`,
+  `equal` (with tolerance class) and functional/multi-valued per ontology
+  term; derive a canonical key from it. This replaces the exact JSON
+  comparison in `claims (… conditions)` and the 1 % threshold in
+  `current_value` (testbed phase 3) with a named rule per term. Check the
+  determinism of the functions as StateFuse does.
+- **Semantic retraction with no-resurrection:** a retraction on a canonical
+  key instead of on an observation ID also suppresses equal values arriving
+  later. Relevant for domain 1 (vandalism that recurs several times) and
+  domain 3 (retracted vulnerability that comes back via another reporter).
+  Must be decided deliberately because it suppresses future observations →
+  ADR.
+- **Resolvers may abstain and never write:** confirms weakness 7. The live
+  layer gets the same signature: rule, result or abstention, rationale,
+  alternatives.
+- **False certainty as a metric** alongside accuracy, for phase 7 and the
+  cascade ablation.
 
-## Was wir anders machen und warum
+## What we do differently and why
 
-- Konflikte entstehen bei uns nicht nur bei Projektion, sondern werden als
-  Status `contested` gespeichert, weil Abhängige darauf reagieren müssen
-  (Invalidierung). StateFuse hat keine abgeleiteten Schichten.
-- Unabhängigkeit der Quellen zählt bei uns in den Konflikt hinein; bei
-  StateFuse ist jede Evidenz gleich.
-- Keine Mengenvereinigung über Replikate: wir haben eine Instanz
-  (ADR-0011). Replikation ist kein Ziel.
+- Conflicts with us do not arise only at projection but are stored as
+  status `contested`, because dependents have to react to them
+  (invalidation). StateFuse has no derived layers.
+- Independence of sources counts into the conflict with us; at StateFuse
+  all evidence is equal.
+- No set union across replicas: we have one instance (ADR-0011).
+  Replication is not a goal.
 
-## Was das für unsere Annahmen bedeutet
+## What this means for our assumptions
 
-- `contested` ist kein Genauigkeitsgewinn. Das sollten wir nirgends
-  behaupten. Der Nutzen ist geringere falsche Gewissheit und Prüfbarkeit;
-  das muss in Phase 7 gemessen werden, nicht angenommen.
-- Ein starker flacher Vergleich (Mehrwert-Register) ist Pflicht in jeder
-  eigenen Auswertung. Für uns: „alle Werte mit Quelle zurückgeben, Modell
-  entscheidet“ als Vergleichsarm in Phase 7.
+- `contested` is not an accuracy gain. We should not claim that anywhere.
+  The benefit is lower false certainty and auditability; this must be
+  measured in phase 7, not assumed.
+- A strong flat comparison (multi-value register) is mandatory in every
+  evaluation of our own. For us: "return all values with source, model
+  decides" as a comparison arm in phase 7.
 
-## Code und Daten
+## Code and data
 
-`https://github.com/nZiben/statefuse`: öffentlich, Python ≥ 3.10,
-Speicher InMemory, SQLite, JSONL, Adapter für Mem0, LangGraph, Letta,
-Graphiti. **Keine Lizenz gefunden.** Benchmark-Daten im Repo nicht
-gefunden (Unterordner nicht geöffnet). Keine Leistungsmessungen.
+`https://github.com/nZiben/statefuse`: public, Python ≥ 3.10, storage
+InMemory, SQLite, JSONL, adapters for Mem0, LangGraph, Letta, Graphiti.
+**No licence found.** Benchmark data not found in the repo (subfolders not
+opened). No performance measurements.

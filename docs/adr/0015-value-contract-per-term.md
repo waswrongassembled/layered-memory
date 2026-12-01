@@ -1,43 +1,43 @@
-# ADR-0015: Wertvertrag je Begriff
+# ADR-0015: Value contract per term
 
-Status: angenommen (01.12.2026, open-questions #5, #14, #20)
+Status: accepted (2026-12-01, open-questions #5, #14, #20)
 
-## Kontext
-Zwei Stellen vergleichen bisher exakt: die Identität einer Aussage
-(`claims` = Begriff, Subjekt, Bedingungen als exaktes JSON) und die
-Gleichwertigkeit beim Early Cutoff (ADR-0014, `value` exakt gleich). Das
-ist zu streng: Wikidata führt „2016“ und „2016-01-01“ als zwei Stichtage
-(open-questions #20), und 1.840.573 gegen 1.840.574 Einwohner ist fachlich
-derselbe Wert. StateFuse schlägt dafür einen Vertrag je Prädikat vor
+## Context
+Two places have so far compared exactly: the identity of a claim
+(`claims` = term, subject, conditions as exact JSON) and the equivalence in
+early cutoff (ADR-0014, `value` exactly equal). That is too strict: Wikidata
+keeps "2016" and "2016-01-01" as two points in time (open-questions #20),
+and 1,840,573 versus 1,840,574 inhabitants is, for practical purposes, the
+same value. StateFuse proposes a contract per predicate for this
 (`docs/research/statefuse.md`).
 
-## Entscheidung
-Jeder Begriff kann einen Wertvertrag haben. Er legt fest:
-1. **Normalisierung der Bedingungen:** Funktion von Beobachtungs- auf
-   Aussagebedingungen (z. B. Stichtag → Jahr; gröbere Genauigkeit bleibt).
-   Bestimmt, welche Beobachtungen dieselbe Aussage betreffen.
-2. **Gleichheit von Werten:** `exact` (Standard), `relative` mit
-   Toleranz, oder `set` (Reihenfolge egal). Gilt für Early Cutoff und für
-   die Einordnung `supports`/`contradicts`.
-3. **Semantischer Rückzug:** wann eine Beobachtung eine Aussage
-   zurückzieht, auch ohne Statement-Entfernung (z. B. Endzeitpunkt
-   gesetzt). Ausarbeitung mit Domäne 2.
+## Decision
+Every term can have a value contract. It defines:
+1. **Normalisation of conditions:** a function from observation conditions
+   to claim conditions (e.g. point in time → year; coarser precision
+   stays). Determines which observations concern the same claim.
+2. **Equality of values:** `exact` (default), `relative` with a tolerance,
+   or `set` (order irrelevant). Applies to early cutoff and to the
+   classification as `supports`/`contradicts`.
+3. **Semantic retraction:** when an observation retracts a claim, even
+   without a statement being removed (e.g. an end time is set). To be worked
+   out with domain 2.
 
-Der Vertrag ist Daten in der Ontologie (eigene Tabelle, neue
-Schemadatei), nicht Code im Ableiter, damit `record_claim_version` ihn in
-SQL anwenden kann. Erster Fall bis dahin: `derivers.claim_conditions`
-(Stichtag → Jahr) im Testbed.
+The contract is data in the ontology (its own table, new schema file), not
+code in the deriver, so that `record_claim_version` can apply it in SQL.
+First case until then: `derivers.claim_conditions` (point in time → year)
+in the testbed.
 
-## Folgen
-+ Weniger Scheinänderungen, mehr Fortschreibungen (ADR-0014), weniger
-  Scheinwidersprüche.
-+ Eine Stelle für „gleich“, statt verstreuter Regeln je Ableiter.
-− Ein zu großzügiger Vertrag verschluckt echte Änderungen. Gegenprobe:
-  Verlustfreiheit und Stichproben vergleichen mit und ohne Vertrag.
-− Vertragsänderung ändert Aussage-Identitäten; braucht Neuberechnung des
-  Begriffs (wie Ableiter-Rollout im Schattenmodus).
+## Consequences
++ Fewer spurious changes, more carry-forwards (ADR-0014), fewer spurious
+  contradictions.
++ One place for "same", instead of rules scattered per deriver.
+− An overly generous contract swallows real changes. Counter-check:
+  losslessness and spot checks compare with and without the contract.
+− A contract change changes claim identities; it requires recomputing the
+  term (like a deriver rollout in shadow mode).
 
-## Verworfen
-- Globale Toleranzregeln für alle Begriffe: passt nicht zu Versionen (OSV)
-  oder Identifikatoren.
-- Vertrag im Ableiter-Code: SQL-Seite (Early Cutoff) sähe ihn nicht.
+## Rejected alternatives
+- Global tolerance rules for all terms: does not fit versions (OSV) or
+  identifiers.
+- Contract in the deriver code: the SQL side (early cutoff) would not see it.

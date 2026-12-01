@@ -1,19 +1,19 @@
-# ADR-0006: Schreibpfad – Vorschlag, Prüfung, Übernahme
+# ADR-0006: Write path – proposal, validation, acceptance
 
-Status: angenommen (01.12.2026)
+Status: accepted (2026-12-01)
 
-## Entscheidung
-- Modelle schreiben nie direkt Aussagen, sondern `proposals` mit zitierter
-  Evidenz (IDs von Beobachtungen oder Versionen).
-- Prüfpipeline (`validation.md`): Pflicht-Evidenz, Formalprüfung gegen
-  Ontologie und Einheiten, Nachrechnen wo möglich, Widerspruchssuche,
-  Unabhängigkeit der Belege, Scope-Prüfung.
-- Ergebnis: übernommen (als Aussage mit Ableiter `proposal:<modell>`),
-  abgelehnt mit Grund, oder Prüfwarteschlange.
-- Kein Mensch muss jeden Eintrag sehen. Menschen sehen nur, was die
-  mechanischen Prüfungen nicht entscheiden können.
+## Decision
+- Models never write claims directly, only `proposals` with cited evidence
+  (IDs of observations or versions).
+- Validation pipeline (`validation.md`): mandatory evidence, formal check
+  against ontology and units, recomputation where possible, contradiction
+  search, independence of the evidence, scope check.
+- Outcome: accepted (as a claim with deriver `proposal:<model>`), rejected
+  with a reason, or review queue.
+- No human has to see every entry. Humans only see what the mechanical
+  checks cannot decide.
 
-## Folgen
-+ Das Gedächtnis kann nicht mit freihändigen Behauptungen gefüllt werden.
-− Wissen, das nur "im Modell" steckt und keine Quelle hat, kommt nicht hinein.
-  Das ist gewollt.
+## Consequences
++ The memory cannot be filled with freehand assertions.
+− Knowledge that only lives "in the model" and has no source does not get in.
+  This is intended.

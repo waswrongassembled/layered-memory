@@ -1,19 +1,19 @@
-# ADR-0001: Unveränderliches Beobachtungslog als Wahrheit
+# ADR-0001: Immutable observation log as the source of truth
 
-Status: angenommen (01.12.2026)
+Status: accepted (2026-12-01)
 
-## Entscheidung
-Alles, was das System nicht exakt selbst reproduzieren kann, ist eine
-Beobachtung: Messdaten, Quellen, Experimente, Episoden, menschliche Urteile.
-`observations` erlaubt nur INSERT. Fehler werden durch eine neue Beobachtung
-mit `supersedes_observation_id` überholt. Alles darüber ist abgeleitet und
-jederzeit neu berechenbar.
+## Decision
+Anything the system cannot reproduce exactly by itself is an observation:
+measurements, sources, experiments, episodes, human judgements.
+`observations` allows INSERT only. Errors are superseded by a new observation
+with `supersedes_observation_id`. Everything above it is derived and can be
+recomputed at any time.
 
-## Prüffrage
-"Wenn ich das wegwerfe, kann ich es exakt wiederherstellen?"
-Nein → Beobachtung. Ja → Aussage.
+## Test question
+"If I throw this away, can I restore it exactly?"
+No → observation. Yes → claim.
 
-## Folgen
-+ Jeder frühere Wissensstand ist rekonstruierbar (Event Sourcing).
-+ Ableitungen können verworfen und neu gebaut werden.
-− Löschpflichten brauchen eigenen Mechanismus (ADR-0009).
+## Consequences
++ Every earlier state of knowledge can be reconstructed (event sourcing).
++ Derivations can be discarded and rebuilt.
+− Erasure obligations need their own mechanism (ADR-0009).

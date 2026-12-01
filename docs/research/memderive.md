@@ -1,107 +1,102 @@
 # MemDerive
 
-„MemDerive: A Diagnostic Benchmark for Agent Memory over Evolving Data“,
-arXiv 2610.25373, v1 vom 18.10.2026, cs.DB (primär), cs.AI/cs.CL/cs.IR.
-Keine Begutachtung angegeben.
+"MemDerive: A Diagnostic Benchmark for Agent Memory over Evolving Data",
+arXiv 2610.25373, v1 of 2026-10-18, cs.DB (primary), cs.AI/cs.CL/cs.IR.
+No peer review stated.
 
-## Aufbau des Benchmarks
+## Benchmark design
 
-- **Synthetisch.** Jedes Szenario ist symbolisch spezifiziert (Ereignisse,
-  Datalog-Regeln, Fragen mit Stichtag) und wird mit erfundenen Entitäten
-  und Ablenkern in natürliche Sprache übersetzt (Abschnitt 3.1, 3.3).
-- Drei Domänen, 10 Szenarien: TripOps (Reisebuchung, Erstattung), ShopOps
-  (Bestellungen, Rückgaben), EduOps (Studienprüfung über
-  Voraussetzungsketten).
-- Umfang (Tabelle 3): 4.692 Ereignisse, 1.503 Fragen (1.176 beantwortbar,
-  137 „begründet null“, 190 „unbekannt“). Zeugenmenge Median 3, maximal
-  69 Ereignisse.
-- Fragefamilien (Tabelle 2): zeitlich, semantisch, Hülle, Regeln,
-  Mengen/Quantoren. Mittlere Höhe des Ableitungsgraphen 3,5, mittlere
-  Breite 13,1; 47 % der Fragen haben eine Referenzableitung, die eine
-  veraltete Version ausschließt.
-- Updates: Korrekturen, Stornierungen, Regeländerungen, Ketten mehrfacher
-  Revision; veraltete Einträge werden bewusst spät platziert.
-- **Referenz:** Datalog-Auswerter mit stratifizierter Negation und
-  Aggregation liefert Antwort, Ableitungsgraph und Zeugen; wird an jedem
-  Messpunkt neu berechnet (Abschnitt 4.3).
+- **Synthetic.** Each scenario is specified symbolically (events, Datalog
+  rules, questions with a cut-off date) and translated into natural language
+  with invented entities and distractors (Section 3.1, 3.3).
+- Three domains, 10 scenarios: TripOps (travel booking, refund), ShopOps
+  (orders, returns), EduOps (degree audit over prerequisite chains).
+- Size (Table 3): 4,692 events, 1,503 questions (1,176 answerable,
+  137 "justified null", 190 "unknown"). Witness set median 3, maximum
+  69 events.
+- Question families (Table 2): temporal, semantic, closure, rules,
+  sets/quantifiers. Mean height of the derivation graph 3.5, mean width
+  13.1; 47 % of the questions have a reference derivation that excludes a
+  stale version.
+- Updates: corrections, cancellations, rule changes, chains of repeated
+  revision; stale entries are deliberately placed late.
+- **Reference:** a Datalog evaluator with stratified negation and
+  aggregation delivers the answer, derivation graph and witnesses; it is
+  recomputed at every measurement point (Section 4.3).
 
-## Schnittstelle für das zu testende System
+## Interface for the system under test
 
-- Ereignisse werden in Reihenfolge eingespielt; vor jedem Messpunkt muss
-  das System die neuen Ereignisse in sein bestehendes Gedächtnis
-  aufnehmen, nicht neu aufbauen.
-- Je Frage liefert das System **Kontext** (k = 15 Einträge). Ein festes
-  Antwortmodell (GPT-5.6 Sol, ohne Reasoning, Temperatur 0) macht daraus
-  Antwort, Beantwortbarkeit und zitierte Ereignis-IDs.
-- Nicht-LLM-Systeme sind zulässig: BM25 und dichte Embeddings sind
-  Vergleichssysteme. Exaktes Ein-/Ausgabeformat: im gelesenen Text nicht
-  gefunden.
+- Events are fed in order; before each measurement point the system must
+  incorporate the new events into its existing memory, not rebuild it.
+- For each question the system delivers **context** (k = 15 entries). A
+  fixed answer model (GPT-5.6 Sol, no reasoning, temperature 0) turns it
+  into an answer, answerability and cited event IDs.
+- Non-LLM systems are allowed: BM25 and dense embeddings are comparison
+  systems. Exact input/output format: not found in the text read.
 
-## Metriken und Ergebnisse
+## Metrics and results
 
-- AnsAcc, Zitat-Precision/Recall/F1 gegen Zeugen, WitAcc (richtige Antwort
-  und Zitate ≥ 0,5).
-- **Refresh** (richtige Antwort bleibt richtig, wenn sich die Antwort
-  ändern muss) und **Preservation** (wenn sie gleich bleiben muss),
-  Gleichung 3. Dazu Rate veralteter Antworten, Erholungsverzögerung.
-- **Explizite vs. implizite Änderung:** explizit = ein neues Ereignis
-  nennt den neuen Wert; implizit = die Antwort ändert sich als Folge
-  (z. B. eine Hotelbuchung ändert eine Reisezahl).
-- Gedächtnissysteme 30,4–48,3 % AnsAcc, BM25 58,3 %, Volltext-Kontext
-  79,8 %, Orakel 96,0 % (Abschnitt 5.2). Mem0 als bestes
-  Gedächtnissystem liegt unter BM25.
-- Wartung (Abschnitt 5.4, 132 Fragen, 5 Messpunkte): Refresh explizit
-  82,4 %, **implizit 41,1 %**; Preservation 91–93 %.
-- Kosten (nur Zusammenfassung gelesen): Beantworten je Lauf rund
-  9–74 US-Dollar je System, abhängig von Kontextgröße.
-- Keine Ablation Kaskade gegen Ablösung ohne Weitergabe. Keine Angabe zur
-  Gedächtnisgröße.
+- AnsAcc, citation precision/recall/F1 against witnesses, WitAcc (correct
+  answer and citations ≥ 0.5).
+- **Refresh** (a correct answer stays correct when the answer has to
+  change) and **Preservation** (when it has to stay the same), Equation 3.
+  Also stale-answer rate, recovery delay.
+- **Explicit vs. implicit change:** explicit = a new event states the new
+  value; implicit = the answer changes as a consequence (e.g. a hotel
+  booking changes a travel figure).
+- Memory systems 30.4–48.3 % AnsAcc, BM25 58.3 %, full-text context
+  79.8 %, oracle 96.0 % (Section 5.2). Mem0, the best memory system, is
+  below BM25.
+- Maintenance (Section 5.4, 132 questions, 5 measurement points): refresh
+  explicit 82.4 %, **implicit 41.1 %**; preservation 91–93 %.
+- Cost (only summary read): answering per run about 9–74 US dollars per
+  system, depending on context size.
+- No ablation of cascade against supersession without propagation. No
+  statement on memory size.
 
-## Was wir übernehmen
+## What we adopt
 
-- **Als externer Benchmark**, wie entschieden, mit den Metriken Refresh
-  und Preservation, getrennt nach explizit und implizit.
-- **Implizite Änderung als Zielgröße der Kaskaden-Ablation.** Das ist
-  genau der Fall, den PACMI nicht gemessen hat: Die Änderung steht nicht
-  wörtlich im neuen Ereignis. 41,1 % Refresh bei impliziten Änderungen
-  ist der Wert, den eine funktionierende Kaskade schlagen müsste.
-- Referenzableitung je Messpunkt neu berechnen: entspricht unserem
-  Verlustfreiheitstest; bestätigt den Aufbau von Phase 5.
-- Fester Antwortmodell-Aufbau: Das Gedächtnis liefert nur Kontext, die
-  Antwort macht ein festes Modell. So wird das Gedächtnis gemessen, nicht
-  das Antwortmodell. Gleiches Prinzip für Phase 7 übernehmen.
+- **As an external benchmark**, as decided, with the metrics refresh and
+  preservation, split by explicit and implicit.
+- **Implicit change as the target of the cascade ablation.** This is
+  exactly the case PACMI did not measure: the change is not stated
+  literally in the new event. 41.1 % refresh on implicit changes is the
+  value a working cascade would have to beat.
+- Recompute the reference derivation at every measurement point: matches
+  our losslessness test; confirms the design of phase 5.
+- Fixed answer-model setup: the memory delivers only context, a fixed
+  model produces the answer. This measures the memory, not the answer
+  model. Adopt the same principle for phase 7.
 
-## Was wir anders machen und warum
+## What we do differently and why
 
-- Unsere Testdomänen haben echte Daten mit echten Rückzügen; MemDerive ist
-  synthetisch. Beides ergänzt sich, keines ersetzt das andere.
-- Wir liefern typisierte Antworten mit Herkunft, nicht Textkontext. Für
-  MemDerive brauchen wir einen Adapter, der unsere Aussagen und
-  Ableitungspfade als k = 15 Kontexteinträge mit Ereignis-IDs ausgibt.
+- Our test domains have real data with real retractions; MemDerive is
+  synthetic. The two complement each other, neither replaces the other.
+- We deliver typed answers with provenance, not text context. For MemDerive
+  we need an adapter that outputs our claims and derivation paths as
+  k = 15 context entries with event IDs.
 
-## Was das für unsere Annahmen bedeutet
+## What this means for our assumptions
 
-- **MemDerive testet Extraktion aus Text, nicht nur Ableitung.** Die
-  Eingabe sind natürlichsprachliche Ereignisse; die Datalog-Regeln sind
-  die Referenz, nicht Teil der Eingabe. Unser System bräuchte also einen
-  Modell-Extraktor (Text → L1-Aussagen) und Ableiter, die die Regeln der
-  Szenarien aus Text erschließen oder je Szenario von Hand registriert
-  werden. Handregistrierte Ableiter wären gegenüber den
-  Vergleichssystemen unfair und müssten offen so berichtet werden.
-  Annahme: Das ist der größte Aufwand in der Anbindung und gehört nach
-  Domäne 2, wo der erste Modell-Ableiter entsteht.
-- BM25 schlägt alle Gedächtnissysteme. Der Vergleichsmaßstab für uns ist
-  BM25, nicht Mem0.
-- Laufkosten fallen beim Antwortmodell eines externen Anbieters an; je
-  Lauf zweistellige Dollarbeträge (nur Zusammenfassung gelesen). Budget
-  und Freigabe für externe API-Nutzung nötig; Daten sind synthetisch,
-  also datenschutzrechtlich unkritisch.
+- **MemDerive tests extraction from text, not just derivation.** The input
+  is natural-language events; the Datalog rules are the reference, not part
+  of the input. Our system would therefore need a model extractor (text →
+  L1 claims) and derivers that infer the rules of the scenarios from text or
+  are registered by hand per scenario. Hand-registered derivers would be
+  unfair against the comparison systems and would have to be reported openly
+  as such. **Assumption:** this is the largest effort in the integration and
+  belongs in domain 2, where the first model deriver is built.
+- BM25 beats all memory systems. The yardstick for us is BM25, not Mem0.
+- Running costs arise at the answer model of an external provider; double-
+  digit dollar amounts per run (only summary read). Budget and approval for
+  external API use needed; data is synthetic, so unproblematic under data
+  protection law.
 
-## Code und Daten
+## Code and data
 
-Datensatz und Auswertung liegen laut Paper auf anonymen Hosts
-(`anonymous.4open.science/r/DeriveMem-67C6`, `…/r/DerivEval-6799`). Beide
-lieferten nur die Startseite; Inhalt, Lizenz und Ausführungsanleitung
-konnten nicht gelesen werden. Anonyme Links sind für die Begutachtung
-gedacht und können verfallen. Vor dem Einplanen: herunterladen und
-Lizenz prüfen, sonst bei den Autoren ein dauerhaftes Repository anfragen.
+According to the paper, dataset and evaluation are on anonymous hosts
+(`anonymous.4open.science/r/DeriveMem-67C6`, `…/r/DerivEval-6799`). Both
+returned only the start page; content, licence and run instructions could
+not be read. Anonymous links are meant for review and may expire. Before
+planning with it: download and check the licence, otherwise ask the authors
+for a permanent repository.

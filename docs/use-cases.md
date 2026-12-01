@@ -1,16 +1,17 @@
-# Mögliche Pilotdomänen
+# Possible pilot domains
 
-Kriterien: gute Rohdaten verfügbar, Prüfschleife gegen die Wirklichkeit
-vorhanden, überschaubare Ontologie, eigenes Interesse.
+Criteria: good raw data available, a feedback loop against reality,
+a manageable ontology, own interest.
 
-| Domäne | Rohdaten | Prüfschleife | Bemerkung |
+| Domain | Raw data | Feedback loop | Remark |
 |---|---|---|---|
-| Agentengedächtnis für Software-Arbeit | Episoden, Tests, Code, Tickets | Tests, Build, Deployment | Sofort nutzbar, eigene Daten, formal gut prüfbar |
-| Infrastruktur/Betrieb | Metriken, Logs, Incidents, Konfigurationen | Monitoring zeigt, ob eine Aussage hält | Nahe am Wetter-Muster: Messreihen, Schichten, Live-Abfrage |
-| Materialforschung | öffentliche Materialdatenbanken | Experimente, Simulationen | Beispiel in `examples/`; braucht Fachpartner |
-| Strukturbiologie | Protein Data Bank | Strukturbestimmung | Daten exzellent, Domäne sehr fachspezifisch |
-| Klima/Erdbeobachtung | Copernicus, NOAA | Folgemessungen | Muster bekannt, Fachwissen fehlt |
+| Agent memory for software work | Episodes, tests, code, tickets | Tests, build, deployment | Usable immediately, own data, formally easy to check |
+| Infrastructure/operations | Metrics, logs, incidents, configurations | Monitoring shows whether a claim holds | Close to the weather pattern: measurement series, layers, live query |
+| Materials research | Public materials databases | Experiments, simulations | Example in `examples/`; needs a domain partner |
+| Structural biology | Protein Data Bank | Structure determination | Excellent data, very domain-specific |
+| Climate/earth observation | Copernicus, NOAA | Follow-up measurements | Pattern known, domain knowledge missing |
 
-Empfehlung zur Diskussion: mit Agentengedächtnis oder Infrastruktur/Betrieb
-anfangen. Beide haben eigene Rohdaten, eine harte Prüfschleife und
-brauchen keinen externen Fachpartner. Wissenschaftliche Domänen danach.
+Recommendation for discussion: start with agent memory or
+infrastructure/operations. Both have their own raw data and a hard
+feedback loop, and need no external domain partner. Scientific domains
+after that.

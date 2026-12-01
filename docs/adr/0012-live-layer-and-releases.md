@@ -1,12 +1,11 @@
-# ADR-0012: Live-Schicht und Releases
+# ADR-0012: Live layer and releases
 
-Status: vorgeschlagen
+Status: proposed
 
-## Entscheidung
-- Die oberste Schicht wird nicht gespeichert, sondern zur Anfragezeit
-  abgeleitet (wie die hyperlokale Live-Berechnung der Wetterplattform).
-- Damit Antworten trotzdem reproduzierbar sind, verweisen sie auf ein
-  Release: einen eingefrorenen Satz von Versionen (`releases`,
-  `release_members`) oder auf `claims_as_of(Zeitpunkt)`.
-- Releases werden auch bewusst erstellt, wenn ein Stand zitiert oder
-  weitergegeben wird.
+## Decision
+- The top layer is not stored but derived at query time (like the
+  hyperlocal live computation of the weather platform).
+- To keep answers reproducible anyway, they refer to a release: a frozen set
+  of versions (`releases`, `release_members`) or to `claims_as_of(point in
+  time)`.
+- Releases are also created deliberately when a state is cited or passed on.

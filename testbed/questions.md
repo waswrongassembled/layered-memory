@@ -1,23 +1,23 @@
-# Abnahmefragen M4 (Testbed Phase 7)
+# Acceptance questions M4 (testbed phase 7)
 
-Zehn feste Fragen, beantwortet nur über die MCP-Werkzeuge (Leserolle,
-Projekt-Scope `project:testbed-agent`). Jede Antwort nennt Werte und
-Revisions-IDs; `testbed/mcp_acceptance.py` prüft, dass diese mit
-`provenance()` (Eigentümersicht) übereinstimmen.
+Ten fixed questions, answered only through the MCP tools (reader role,
+project scope `project:testbed-agent`). Each answer names values and
+revision IDs; `testbed/mcp_acceptance.py` checks that these match
+`provenance()` (owner view).
 
-| # | Frage | Werkzeugaufrufe |
+| # | Question | Tool calls |
 |---|---|---|
-| 1 | Wie viele Einwohner hatte Wien im Jahr 2025, und woher stammt der Wert? | `query_claims(place.population, Q1741, {point_in_time: 2025})`, `get_provenance` |
-| 2 | Wie hoch ist die Bevölkerungsdichte von Paris, und worauf beruht sie? | `query_claims(place.population_density, Q90)`, `get_provenance` |
-| 3 | Welche Hauptstadt war 2020 laut Rangliste die größte? | `query_claims(place.population_ranking, conditions {year: 2020})`, `get_provenance` |
-| 4 | Wie stark wächst Berlin jährlich, und über welchen Zeitraum? | `query_claims(place.population_growth, Q64)`, `get_provenance` |
-| 5 | Wie groß ist die Fläche von Prag? | `query_claims(place.area, Q1085)`, `get_provenance` |
-| 6 | Wie hoch liegt Madrid? | `query_claims(place.elevation, Q2807)`, `get_provenance` |
-| 7 | Zu welchem Staat gehört Pristina laut Wikidata? | `query_claims(place.country, Q25270)`, `get_provenance` |
-| 8 | Wer ist Regierungschef von Lissabon (Wikidata-ID)? | `query_claims(place.head_of_government, Q597)`, `get_provenance` |
-| 9 | Welche Einwohnerzahlen sind umstritten, und warum? | `query_claims(place.population)`, Filter `status = contested`, `get_provenance` der ersten |
-| 10 | Wie oft hat sich Berlins Einwohnerzahl 2022 geändert? | `query_claims(place.population, Q64, {point_in_time: 2022})`, `get_history` |
+| 1 | How many inhabitants did Vienna have in 2025, and where does the value come from? | `query_claims(place.population, Q1741, {point_in_time: 2025})`, `get_provenance` |
+| 2 | What is the population density of Paris, and what is it based on? | `query_claims(place.population_density, Q90)`, `get_provenance` |
+| 3 | Which capital was the largest in 2020 according to the ranking? | `query_claims(place.population_ranking, conditions {year: 2020})`, `get_provenance` |
+| 4 | How fast does Berlin grow per year, and over which period? | `query_claims(place.population_growth, Q64)`, `get_provenance` |
+| 5 | How large is the area of Prague? | `query_claims(place.area, Q1085)`, `get_provenance` |
+| 6 | What is the elevation of Madrid? | `query_claims(place.elevation, Q2807)`, `get_provenance` |
+| 7 | Which country does Pristina belong to according to Wikidata? | `query_claims(place.country, Q25270)`, `get_provenance` |
+| 8 | Who is the head of government of Lisbon (Wikidata ID)? | `query_claims(place.head_of_government, Q597)`, `get_provenance` |
+| 9 | Which population figures are contested, and why? | `query_claims(place.population)`, filter `status = contested`, `get_provenance` of the first |
+| 10 | How often did Berlin's population figure change in 2022? | `query_claims(place.population, Q64, {point_in_time: 2022})`, `get_history` |
 
-Hinweis: Fragen nach dem Wissensstand zu einem Zeitpunkt (`as_of`) sind im
-Testbed nicht aussagekräftig, weil `recorded_at` die Abspielzeit ist, nicht
-die Wikidata-Zeit (Review A6, keine bitemporale Abfrage).
+Note: questions about the state of knowledge at a point in time (`as_of`) are
+not meaningful in the testbed, because `recorded_at` is the replay time, not
+the Wikidata time (review A6, no bitemporal query).

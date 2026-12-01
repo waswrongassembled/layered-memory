@@ -1,112 +1,104 @@
 # MemTX
 
-„MemTX: Transactional Belief Commit for Stateful Agent Memory“, arXiv
-2607.23929, v1 27.07.2026, v2 28.07.2026, cs.AI, CC BY 4.0. Laut Fußnote
-„Preprint. Under review.“
+"MemTX: Transactional Belief Commit for Stateful Agent Memory", arXiv
+2607.23929, v1 2026-07-27, v2 2026-07-28, cs.AI, CC BY 4.0. According to
+the footnote "Preprint. Under review."
 
-## Kernmechanismus
+## Core mechanism
 
-- **Transaktionen** mit Snapshot-Isolation (Abschnitt 3.1–3.2).
-  Benannte Stufen u. a. raw-read, committed-read, causally-stable-read,
-  action-safe-read. Gestaffelte Einträge sind ab committed-read für andere
-  Agenten unsichtbar. Risikostufen low, medium, high, external-action.
-  Commit, Teil-Commit oder Abbruch. Konflikte auf dem Slot
-  Entität + Attribut.
-- **Prüfpipeline** (Abschnitt 3.2), in dieser Reihenfolge:
-  1. Evidenz: Konfidenz ≥ 0,6, außer Quellenautorität ≥ 0,9.
-  2. Gültigkeitsintervall enthält die aktuelle logische Zeit.
-  3. Semantischer Konflikt: Ein nach dem Snapshot übernommener Rivale macht
-     den Kandidaten zu einem verspäteten Schreibvorgang (Abbruch); sonst
-     ersetzt höhere Autorität, niedrigere bricht ab, gleiche Autorität aus
-     verschiedenen Quellen geht in Quarantäne. Blockiert auch Kandidaten
-     mit widerrufenen Eltern und Weitergabe von privat in einen weiteren
-     Scope.
-  4. Abhängigkeitsstabilität: Abbruch, wenn ein transitiver Vorfahr einen
-     anstehenden Widerruf hat.
-  Evidenz wird nur über Schwellwerte und Metadaten geprüft, **nicht auf
-  Relevanz** für die Aussage.
-- **Typisierte Reparatur** (Abschnitt 3.4) entlang des Ableitungsgraphen:
-  Überzeugungen werden widerrufen; Zusammenfassungen, Profile,
-  Indexeinträge und geteilte Kopien in Quarantäne zum Neubau; Werkzeug-
-  aktionen kompensiert, falls umkehrbar, sonst als „durchgesickerte
-  irreversible Wirkung“ protokolliert. Jede Reparatur schreibt einen
-  Rollback-Eintrag. Nicht deklarierte Ableitungen werden nie repariert.
-- **Gating** (Abschnitt 3.3) nur für irreversible Werkzeuge: blockiert,
-  solange vorläufige Einträge außerhalb des Snapshots unterwegs sind
-  (auch eigene), oder wenn bei external-action kein action-safe-Eintrag
-  im Snapshot liegt. Antwort ist eine strukturierte Ablehnung.
-- **Read-Sets:** nicht gefunden. Abhängigkeiten entstehen nur aus
-  deklarierten `derived-from`-Kanten beim Schreiben.
+- **Transactions** with snapshot isolation (Section 3.1–3.2). Named levels
+  include raw-read, committed-read, causally-stable-read, action-safe-read.
+  Staged entries are invisible to other agents until committed-read. Risk
+  levels low, medium, high, external-action. Commit, partial commit or
+  abort. Conflicts on the slot entity + attribute.
+- **Check pipeline** (Section 3.2), in this order:
+  1. Evidence: confidence ≥ 0.6, unless source authority ≥ 0.9.
+  2. Validity interval contains the current logical time.
+  3. Semantic conflict: a rival adopted after the snapshot makes the
+     candidate a late write (abort); otherwise higher authority replaces,
+     lower aborts, equal authority from different sources goes into
+     quarantine. Also blocks candidates with revoked parents and
+     propagation from private into a wider scope.
+  4. Dependency stability: abort if a transitive ancestor has a pending
+     revocation.
+  Evidence is checked only via thresholds and metadata, **not for
+  relevance** to the claim.
+- **Typed repair** (Section 3.4) along the derivation graph: beliefs are
+  revoked; summaries, profiles, index entries and shared copies go into
+  quarantine for rebuild; tool actions are compensated if reversible,
+  otherwise logged as "leaked irreversible effect". Every repair writes a
+  rollback entry. Undeclared derivations are never repaired.
+- **Gating** (Section 3.3) only for irreversible tools: blocked while
+  provisional entries outside the snapshot are in flight (including one's
+  own), or if for external-action there is no action-safe entry in the
+  snapshot. The response is a structured refusal.
+- **Read sets:** not found. Dependencies arise only from declared
+  `derived-from` edges at write time.
 
-## Evaluation und Ergebnisse
+## Evaluation and results
 
-- Von den Autoren erstellte Fälle: 90 (60 Fallen, 30 Kontrollen), sechs
-  Fehlerfamilien, zehn Domänen; dazu 56 verschärfte Fälle und 24
-  Erstattungs-Episoden.
-- Fünf Modelle, acht Vergleichssysteme. Aufgabenerfolg MemTX 0,756–0,956,
-  bestes Vergleichssystem 0,678–0,833; auf einem Modell gleichauf
-  (Tabelle 2).
-- Ablation (nur Zusammenfassung gelesen): Entfernen von semantischer
-  Konfliktprüfung, Rechtevererbung oder kaskadierendem Rollback kostet
-  je etwa 11 Punkte Aufgabenerfolg. Das wäre ein **positiver** Befund zur
-  Kaskade, allerdings in einem Aufbau, in dem Fallen gezielt auf
-  veraltete Ableitungen zielen. Vor Zitat am Original prüfen.
-- Blinde Flecken laut Autoren (nur Zusammenfassung gelesen): Scope der
-  Quelle wird von allen Systemen in allen Fällen verfehlt; zeitlicher
-  Scope bei drei von fünf Modellen nie erkannt.
+- Cases created by the authors: 90 (60 traps, 30 controls), six failure
+  families, ten domains; plus 56 hardened cases and 24 refund episodes.
+- Five models, eight comparison systems. Task success MemTX 0.756–0.956,
+  best comparison system 0.678–0.833; on one model on par (Table 2).
+- Ablation (only summary read): removing semantic conflict check, rights
+  inheritance or cascading rollback costs about 11 points of task success
+  each. That would be a **positive** finding for the cascade, but in a
+  setup where traps deliberately target stale derivations. Check against
+  the original before citing.
+- Blind spots according to the authors (only summary read): the scope of
+  the source is missed by all systems in all cases; temporal scope is never
+  detected on three of five models.
 
-## Was wir übernehmen
+## What we adopt
 
-- **Reparatur nach Art des Abhängigen.** Bei uns gibt es bisher nur
-  `stale` + Neuberechnung. MemTX unterscheidet Aussage (widerrufen),
-  Cache/Index (Neubau), Weitergabe (Quarantäne), Handlung (kompensieren
-  oder protokollieren). Für uns: Episoden und Agenten-Handlungen, die auf
-  ungültigem Wissen beruhten, bekommen bei Schwachstelle 6 nicht
-  Neuberechnung, sondern Benachrichtigung bzw. Protokolleintrag.
-- **Gating irreversibler Werkzeuge** im MCP-Server: Liest ein Agent eine
-  Aussage, die gerade `stale` ist oder in einer laufenden Welle liegt,
-  bekommt er eine strukturierte Warnung statt eines Werts. Passt zu
-  „Lesen aus Release während einer Welle“ (Schwachstelle 8).
-- **Verspäteter Schreibvorgang als Prüfregel** für Vorschläge: Ein
-  Vorschlag, dessen zitierte Evidenz seit dem Lesen eine neue Version
-  bekommen hat, wird nicht übernommen, sondern neu bewertet. Setzt voraus,
-  dass der MCP-Server Read-Sets protokolliert (Schwachstelle 6).
-- Prüfstufe 4 „Vorfahr mit anstehendem Widerruf“ als zusätzliche Prüfung in
+- **Repair by type of dependent.** So far we only have `stale` +
+  recomputation. MemTX distinguishes claim (revoked), cache/index
+  (rebuild), propagation (quarantine), action (compensate or log). For us:
+  episodes and agent actions that rested on invalid knowledge get, under
+  weakness 6, not recomputation but a notification or a log entry.
+- **Gating of irreversible tools** in the MCP server: if an agent reads a
+  claim that is currently `stale` or lies in a running wave, it gets a
+  structured warning instead of a value. Fits "reading from a release
+  during a wave" (weakness 8).
+- **Late write as a check rule** for proposals: a proposal whose cited
+  evidence has received a new version since it was read is not adopted but
+  re-evaluated. Requires the MCP server to log read sets (weakness 6).
+- Check stage 4 "ancestor with pending revocation" as an additional check in
   `evaluate_proposal`.
 
-## Was wir anders machen und warum
+## What we do differently and why
 
-- Keine Autoritätswerte als Konfliktentscheider. MemTX entscheidet Konflikte
-  nach Quellenautorität; das ist genau die Glättung, die ADR-0002
-  ausschließt. Bei uns bleibt der Konflikt sichtbar, entschieden wird erst
-  in der Live-Schicht nach benannter Regel (Schwachstelle 7).
-- Evidenzprüfung über Schwellwerte reicht nicht. MemTX löst unsere
-  kritische Schwachstelle 1 (Relevanz) nicht; niemand der vier gelesenen
-  Arbeiten tut das.
-- Read-Sets: MemTX hat keine. Unsere Schwachstelle 6 bleibt eigener Beitrag
-  (MemShift, arXiv 2611.02338, laut `prior-art.md` mit Read-Sets, ist
-  noch nicht gelesen).
-- Transaktionen über die Datenbank statt eigener Isolationsstufen:
-  Postgres liefert Snapshot-Isolation bereits; wir brauchen keine eigene
-  Implementierung, nur die Regel, wann ein Agent aus welchem Stand liest.
+- No authority values as conflict decider. MemTX decides conflicts by
+  source authority; that is exactly the smoothing that ADR-0002 rules out.
+  With us the conflict stays visible and is decided only in the live layer
+  by a named rule (weakness 7).
+- Evidence checking via thresholds is not enough. MemTX does not solve our
+  critical weakness 1 (relevance); none of the four papers read does.
+- Read sets: MemTX has none. Our weakness 6 remains our own contribution
+  (MemShift, arXiv 2611.02338, which according to `prior-art.md` has read
+  sets, has not been read yet).
+- Transactions via the database instead of our own isolation levels:
+  Postgres already provides snapshot isolation; we need no implementation
+  of our own, only the rule for when an agent reads from which state.
 
-## Was das für unsere Annahmen bedeutet
+## What this means for our assumptions
 
-- „Prüfung vor Übernahme“ ist kein Alleinstellungsmerkmal; die Relevanz-
-  prüfung der Evidenz wäre es, ist aber auch bei uns nicht gelöst.
-- „Nicht deklarierte Ableitungen werden nie repariert“ ist bei MemTX eine
-  ausdrücklich genannte Grenze und bei uns Schwachstelle 6. Das bestätigt,
-  dass Read-Sets der richtige Hebel sind.
-- Die rund 11 Punkte durch kaskadierenden Rollback stehen im Gegensatz zu
-  PACMIs Nullbefund. Unterschied laut gelesenem Text: MemTX baut Fallen,
-  in denen veraltete Ableitungen zu falschen Handlungen führen; PACMI
-  misst Antworten auf Fragen, bei denen die neue Evidenz meist im Kontext
-  steht. Das stützt die These in `pacmi.md`.
+- "Checking before adoption" is not a unique selling point; the relevance
+  check of evidence would be one, but is not solved on our side either.
+- "Undeclared derivations are never repaired" is an explicitly stated limit
+  in MemTX and weakness 6 for us. This confirms that read sets are the
+  right lever.
+- The roughly 11 points from cascading rollback contrast with PACMI's null
+  finding. Difference according to the text read: MemTX builds traps in
+  which stale derivations lead to wrong actions; PACMI measures answers to
+  questions where the new evidence is mostly in the context. This supports
+  the thesis in `pacmi.md`.
 
-## Code und Daten
+## Code and data
 
-`https://github.com/lxy1134/MEMTX_`: öffentlich, ein Commit, Verzeichnisse
-`data/`, `results/`, `scripts/`, `src/`, `tests/`, vendiertes MemState.
-Daten laut README: 90 + 56 + 172 + 24 Fälle. **Keine Lizenz gefunden**:
-lesen ja, übernehmen nein. Die Fälle könnten als zusätzliche Prüffälle für
-den Schreibpfad dienen, wenn die Autoren eine Lizenz nachreichen.
+`https://github.com/lxy1134/MEMTX_`: public, one commit, directories
+`data/`, `results/`, `scripts/`, `src/`, `tests/`, vendored MemState. Data
+according to the README: 90 + 56 + 172 + 24 cases. **No licence found**:
+read yes, adopt no. The cases could serve as additional test cases for the
+write path if the authors add a licence.

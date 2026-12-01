@@ -1,32 +1,32 @@
-# ADR-0016: Eigene Ontologie mit Abbildung auf externe Bezeichner
+# ADR-0016: Own ontology with mapping to external identifiers
 
-Status: angenommen (01.12.2026, open-questions #2). Ergänzt ADR-0004.
+Status: accepted (2026-12-01, open-questions #2). Supplements ADR-0004.
 
-## Kontext
-Drei Testdomänen (Wikidata, OSV, OpenAlex) haben je eigene Bezeichner.
-Wikidata-Eigenschaften direkt zu verwenden, passt nicht zu OSV und
-OpenAlex; je Domäne eine Fachontologie verhindert übergreifende Abfragen.
-Abonnements hängen an Begriffen (ADR-0004); eine Umbenennung darf den
-Graphen nicht zerreißen.
+## Context
+Three test domains (Wikidata, OSV, OpenAlex) each have their own
+identifiers. Using Wikidata properties directly does not fit OSV and
+OpenAlex; a domain ontology per domain prevents cross-domain queries.
+Subscriptions attach to terms (ADR-0004); a rename must not tear the graph
+apart.
 
-## Entscheidung
-- Eigene, schlanke Begriffe (`place.population`), Hierarchie über
-  `terms.parent_id` wie bisher.
-- Abbildung auf externe Bezeichner in einer eigenen Tabelle (Begriff,
-  System, externe ID), z. B. `place.population` ↔ `wikidata:P1082`.
-  Mehrere Abbildungen je Begriff erlaubt.
-- Begriffe werden nie umbenannt oder gelöscht. Änderung = neuer Begriff
-  + Alias vom alten (`replaced_by`). Router und Abonnements lösen Aliase
-  auf; bestehende Aussagen bleiben am alten Begriff, bis sie neu berechnet
-  werden.
-- Wertvertrag je Begriff: ADR-0015.
+## Decision
+- Own, lean terms (`place.population`), hierarchy via `terms.parent_id` as
+  before.
+- Mapping to external identifiers in its own table (term, system, external
+  ID), e.g. `place.population` ↔ `wikidata:P1082`. Several mappings per
+  term allowed.
+- Terms are never renamed or deleted. A change = a new term + alias from the
+  old one (`replaced_by`). Router and subscriptions resolve aliases;
+  existing claims stay on the old term until they are recomputed.
+- Value contract per term: ADR-0015.
 
-## Folgen
-+ Übergreifende Abfragen über Domänen, stabile Abonnements.
-+ Externe IDs machen Abbildung prüfbar (Gegenprobe gegen die Quelle).
-− Pflegeaufwand für Begriffe und Abbildungen; die Ontologie bleibt der
-  kritischste Teil (ADR-0004).
+## Consequences
++ Cross-domain queries, stable subscriptions.
++ External IDs make the mapping verifiable (counter-check against the
+  source).
+− Maintenance effort for terms and mappings; the ontology remains the most
+  critical part (ADR-0004).
 
-## Verworfen
-- Externe Bezeichner als Begriffe: domänengebunden.
-- Umbenennen in place: bricht Abonnements und Herkunft.
+## Rejected alternatives
+- External identifiers as terms: tied to the domain.
+- Renaming in place: breaks subscriptions and provenance.

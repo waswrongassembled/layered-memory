@@ -1,37 +1,38 @@
-# Validierung
+# Validation
 
-Grundsatz: Menschen prüfen nur, was Maschinen nicht entscheiden können.
+Principle: humans only check what machines cannot decide.
 
-## Mechanisch prüfbar (Pipeline in `evaluate_proposal`, erweiterbar)
+## Mechanically checkable (pipeline in `evaluate_proposal`, extensible)
 
-| Prüfung | Ergebnis bei Fehler | Status im Schema |
+| Check | Result on failure | Status in schema |
 |---|---|---|
-| Evidenz vorhanden | ablehnen | umgesetzt |
-| Begriff in der Ontologie | ablehnen | umgesetzt |
-| Evidenz existiert und ist im Scope sichtbar | ablehnen | umgesetzt |
-| Unabhängige Herkunftslinien ≥ 2 | Prüfwarteschlange | umgesetzt |
-| Einheit passt zum Begriff | ablehnen | offen |
-| Wert liegt im physikalisch/fachlich möglichen Bereich | ablehnen | offen |
-| Nachrechnen: Ableiter erzeugt aus der Evidenz denselben Wert | Prüfwarteschlange | offen |
-| Widerspruch zu bestehenden Aussagen gleicher Bedingungen | `contested` | im Ableiter |
-| Evidenz nicht zurückgezogen | ablehnen | offen |
-| Kein personenbezogener Inhalt im `public`-Scope | ablehnen | offen |
+| Evidence present | reject | implemented |
+| Term in the ontology | reject | implemented |
+| Evidence exists and is visible in the scope | reject | implemented |
+| Independent lineages ≥ 2 | review queue | implemented |
+| Unit fits the term | reject | open |
+| Value lies in the physically/domain-wise possible range | reject | open |
+| Recomputation: deriver produces the same value from the evidence | review queue | open |
+| Contradiction to existing claims with the same conditions | `contested` | in the deriver |
+| Evidence not retracted | reject | open |
+| No personal content in the `public` scope | reject | open |
 
-In formalen Domänen (Mathematik, Code) kommt die stärkste Prüfung dazu:
-Beweis bzw. Tests. Dort ist kein Mensch nötig.
+In formal domains (mathematics, code) the strongest check is added:
+proof or tests. No human is needed there.
 
-## Nicht mechanisch prüfbar
+## Not mechanically checkable
 
-- Ob eine empirische Aussage stimmt. Das entscheidet eine neue Beobachtung.
-  Das System schlägt sie vor (`evidence_needed`), entscheidet aber nicht.
-- Ob eine Aussage "neutral" ist. Neutralität ist ein Werturteil. Das System
-  macht stattdessen sichtbar, worauf eine Aussage beruht und wer widerspricht.
-- Ob die Ontologie die Welt sinnvoll schneidet.
+- Whether an empirical claim is true. A new observation decides that.
+  The system proposes one (`evidence_needed`) but does not decide.
+- Whether a claim is "neutral". Neutrality is a value judgement. Instead,
+  the system makes visible what a claim rests on and who contradicts it.
+- Whether the ontology carves up the world sensibly.
 
-## Gegen Vergiftung
+## Against poisoning
 
-- Keine Aussage ohne Evidenz.
-- Unabhängigkeit wird gezählt, nicht die Zahl der Zitate.
-- Vorschläge eines Modells tragen den Ableiter `proposal:<modell>` und
-  `confidence_kind = raw`, bis sie durch unabhängige Beobachtungen gestützt sind.
-- Ein Modell kann nur in den Scope der eigenen Sitzung schreiben.
+- No claim without evidence.
+- Independence is counted, not the number of citations.
+- Proposals from a model carry the deriver `proposal:<model>` and
+  `confidence_kind = raw` until they are supported by independent
+  observations.
+- A model can only write into the scope of its own session.

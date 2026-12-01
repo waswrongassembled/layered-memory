@@ -1,177 +1,179 @@
-# Architektur
+# Architecture
 
-## 1. Zwei Achsen
+## 1. Two axes
 
-Das System hat zwei Achsen, die man nicht verwechseln sollte.
+The system has two axes that should not be confused.
 
-**Ableitungsschichten (vertikal):** Wie weit ist eine Angabe von der
-Beobachtung entfernt? L0 Log → L1…Ln abgeleitete Aussagen → Live-Schicht.
+**Derivation layers (vertical):** How far is a statement from the
+observation? L0 log → L1…Ln derived claims → live layer.
 
-**Gedächtnisarten (horizontal):** Wofür nutzt ein Agent das Gedächtnis?
+**Memory types (horizontal):** What does an agent use the memory for?
 
-| Art | Inhalt | Wo es liegt |
+| Type | Content | Where it lives |
 |---|---|---|
-| Arbeitsgedächtnis | aktueller Kontext einer Aufgabe | Kontextfenster, nicht persistiert |
-| Episodisch | was in einer Interaktion passiert ist, mit Ergebnis | L0, Beobachtungsart `episode` |
-| Semantisch | Aussagen über die Welt | L1…Ln, Aussagetypen der Ontologie |
-| Prozedural | Vorgehen, das nachweislich funktioniert hat | L1…Ln, Aussagetyp `procedure`, Evidenz = Episoden mit Erfolg |
-| Gewichte | ins Modell konsolidiertes Wissen | außerhalb dieses Systems (siehe §8) |
+| Working memory | current context of a task | context window, not persisted |
+| Episodic | what happened in an interaction, with outcome | L0, observation kind `episode` |
+| Semantic | statements about the world | L1…Ln, claim types of the ontology |
+| Procedural | approaches that have demonstrably worked | L1…Ln, claim type `procedure`, evidence = successful episodes |
+| Weights | knowledge consolidated into the model | outside this system (see §8) |
 
-Konsolidierung heißt hier: Ein Ableiter verdichtet Episoden zu semantischen
-oder prozeduralen Aussagen, mit Kanten auf die Episoden. Damit bleibt
-nachvollziehbar, aus welchen Erfahrungen eine Regel gelernt wurde, und sie
-wird ungültig, wenn diese Erfahrungen zurückgezogen werden.
+Consolidation here means: a deriver condenses episodes into semantic or
+procedural claims, with edges to the episodes. This keeps it traceable which
+experiences a rule was learned from, and the rule becomes invalid if those
+experiences are retracted.
 
-## 2. Schichten
+## 2. Layers
 
 ```
             ┌──────────────────────────────────────────────┐
-  L3 Live   │ Ableitung zur Anfragezeit aus L1…Ln (+ L0)   │  nicht gespeichert,
-            │ Ergebnis mit Ableitungspfad + Release-ID     │  reproduzierbar über Release
+  L3 Live   │ derivation at query time from L1…Ln (+ L0)   │  not stored,
+            │ result with derivation path + release ID     │  reproducible via release
             └───────────────▲──────────────────────────────┘
             ┌───────────────┴──────────────────────────────┐
-  Caches    │ latenter Index je Modell · Volltext · Views  │  wegwerfbar
+  Caches    │ latent index per model · full text · views   │  disposable
             └───────────────▲──────────────────────────────┘
             ┌───────────────┴──────────────────────────────┐
-  L1…Ln     │ claims / claim_versions                      │  versioniert,
-            │ claim_inputs (supports/contradicts/derived)  │  invalidierbar
-            │ derivation_runs (Ableiter, Version, Eingaben)│
+  L1…Ln     │ claims / claim_versions                      │  versioned,
+            │ claim_inputs (supports/contradicts/derived)  │  invalidatable
+            │ derivation_runs (deriver, version, inputs)   │
             └───────────────▲──────────────────────────────┘
-                            │ Outbox-Ereignisse → Router → Jobs
+                            │ outbox events → router → jobs
             ┌───────────────┴──────────────────────────────┐
-  L0 Log    │ observations: Messung, Quelle, Experiment,   │  append-only,
-            │ Episode, menschliches Urteil, Rückzug        │  Wahrheit des Systems
+  L0 Log    │ observations: measurement, source, experiment,│  append-only,
+            │ episode, human judgement, retraction         │  truth of the system
             └──────────────────────────────────────────────┘
-  Querschnitt: Scopes · Ontologie · Prüfwarteschlange · Releases · Schlüssel
+  Cross-cutting: scopes · ontology · review queue · releases · keys
 ```
 
-Die Zahl der Schichten ist nicht festgelegt. Eine Schicht ist einfach die
-Tiefe im Abhängigkeitsgraphen. Beispiel Materialforschung:
-L0 Messreihe → L1 kalibrierter Messwert → L2 Materialeigenschaft unter
-Bedingung → L3 Live: "Welches Material erfüllt Anforderung A?"
+The number of layers is not fixed. A layer is simply the depth in the
+dependency graph. Example, materials research:
+L0 measurement series → L1 calibrated measured value → L2 material property
+under condition → L3 live: "Which material meets requirement A?"
 
-## 3. Begriffe
+## 3. Terms
 
-**Beobachtung:** Was das System nicht exakt selbst reproduzieren kann.
-Unveränderlich. Fehler werden durch neue Beobachtungen überholt
-(`supersedes_observation_id`), z. B. "Instrument X war falsch kalibriert".
-Jede Beobachtung hat eine `lineage_key` (Herkunftslinie: Labor, Studie,
-Instrument), damit unabhängige von abhängigen Belegen unterschieden werden.
+**Observation:** What the system cannot exactly reproduce by itself.
+Immutable. Errors are superseded by new observations
+(`supersedes_observation_id`), e.g. "instrument X was miscalibrated".
+Every observation has a `lineage_key` (lineage: lab, study,
+instrument), so that independent evidence can be distinguished from
+dependent evidence.
 
-**Aussage:** Abgeleitet. Logische Identität = (Typ, Subjekt, Bedingungen).
-Versionen hängen darunter. Status: `active`, `stale`, `contested`,
+**Claim:** Derived. Logical identity = (type, subject, conditions).
+Versions hang beneath it. Status: `active`, `stale`, `contested`,
 `superseded`, `retracted`.
 
-**Kante:** Version → Eingabe (Beobachtung oder andere Version) mit Rolle
+**Edge:** Version → input (observation or other version) with role
 `derived_from`, `supports`, `contradicts`, `condition`.
 
-**Ableiter:** Registrierte Funktion mit Version und Art (`rule`, `model`,
-`human`, `computation`). Jede Aussage nennt ihren Ableiter.
+**Deriver:** Registered function with version and kind (`rule`, `model`,
+`human`, `computation`). Every claim names its deriver.
 
-**Ontologie:** Begriffe mit Hierarchie und Einheiten. Aussagen und
-Beobachtungen sind mit Begriffen verschlagwortet. Sie ersetzt beim Wissen das
-Gitter der Wetterwelt: Darüber findet der Router, wer zuständig ist.
+**Ontology:** Terms with hierarchy and units. Claims and observations are
+tagged with terms. For knowledge it replaces the grid of the weather world:
+through it the router finds out who is responsible.
 
-**Scope:** Sichtbarkeitsbereich mit Hierarchie (z. B. `public` → `org` →
-`project`). Kanten dürfen nur auf den eigenen Scope oder Vorfahren zeigen.
+**Scope:** Visibility area with hierarchy (e.g. `public` → `org` →
+`project`). Edges may only point to the own scope or ancestors.
 
-**Release:** Eingefrorener Stand einer Menge von Versionen. Antworten
-verweisen auf ein Release, damit sie reproduzierbar und zitierbar sind.
+**Release:** Frozen state of a set of versions. Responses refer to a release
+so that they are reproducible and citable.
 
-## 4. Abläufe
+## 4. Flows
 
-### 4.1 Neue Beobachtung
+### 4.1 New observation
 
-1. Insert in `observations` (Begriffe, Bedingungen, Unsicherheit, Herkunftslinie).
-2. Trigger schreibt Outbox-Ereignis in derselben Transaktion.
-3. Router: `match_subscriptions` findet Ableiter, deren Abonnement auf den
-   Begriff oder einen Oberbegriff passt → Jobs.
-4. Ableiter berechnen neue Versionen. Unterstützende und widersprechende
-   Eingaben werden als Kanten mit Rolle gespeichert. Gibt es Widerspruch,
-   wird die Version `contested`.
+1. Insert into `observations` (terms, conditions, uncertainty, lineage).
+2. A trigger writes an outbox event in the same transaction.
+3. Router: `match_subscriptions` finds derivers whose subscription matches the
+   term or a parent term → jobs.
+4. Derivers compute new versions. Supporting and contradicting inputs are
+   stored as edges with a role. If there is a contradiction, the version
+   becomes `contested`.
 
-### 4.2 Korrektur oder Rückzug unten
+### 4.2 Correction or retraction below
 
-1. Neue Beobachtung mit `supersedes_observation_id` (Rückruf, Kalibrierfehler,
-   zurückgezogene Studie).
-2. `invalidate_dependents` markiert transitiv alle abhängigen Versionen als
-   `stale` und legt Jobs nach Tiefe an (kleinere zuerst = Schicht für
-   Schicht nach oben, wie die Listener der Wetterplattform).
-3. Neue Versionen entstehen, alte bleiben als Historie.
+1. New observation with `supersedes_observation_id` (recall, calibration
+   error, retracted study).
+2. `invalidate_dependents` marks all dependent versions transitively as
+   `stale` and creates jobs by depth (smaller first = layer by layer upwards,
+   like the listeners of the weather platform).
+3. New versions are created, old ones remain as history.
 
-### 4.3 Modell lernt etwas
+### 4.3 Model learns something
 
-1. Modell ruft `propose_claim` (MCP) mit Aussage und zitierten Evidenz-IDs auf.
-2. Eintrag in `proposals`. Automatische Prüfungen laufen (`validation.md`).
-3. Bestanden → Übernahme als Aussage mit Ableiter `proposal:<modell>` und
-   Kanten auf die zitierte Evidenz. Nicht bestanden → abgelehnt mit Grund.
-   Unklar → Prüfwarteschlange.
-4. Eine Aussage ohne Evidenz kann nicht übernommen werden. Das ist die
-   wichtigste Regel gegen Halluzination im Gedächtnis.
+1. The model calls `propose_claim` (MCP) with a claim and cited evidence IDs.
+2. Entry in `proposals`. Automatic checks run (`validation.md`).
+3. Passed → accepted as a claim with deriver `proposal:<model>` and
+   edges to the cited evidence. Failed → rejected with a reason.
+   Unclear → review queue.
+4. A claim without evidence cannot be accepted. This is the most important
+   rule against hallucination in the memory.
 
-### 4.4 Episode wird Erfahrung
+### 4.4 Episode becomes experience
 
-1. Nach einer Aufgabe schreibt der Agent eine Beobachtung `episode`
-   (Aufgabe, Vorgehen, Ergebnis, messbarer Erfolg).
-2. Ein Konsolidierungs-Ableiter verdichtet ähnliche Episoden zu einer Aussage
-   `procedure` ("Bei Problem P funktioniert Vorgehen V, 7 von 8 Fällen").
-3. Wird eine Episode zurückgezogen oder kommen Misserfolge dazu, wird die
-   Aussage neu bewertet.
+1. After a task the agent writes an `episode` observation
+   (task, approach, result, measurable success).
+2. A consolidation deriver condenses similar episodes into a `procedure`
+   claim ("For problem P, approach V works, 7 of 8 cases").
+3. If an episode is retracted or failures are added, the claim is
+   re-evaluated.
 
-### 4.5 Anfrage
+### 4.5 Query
 
-1. Modell fragt über MCP typisiert ab (`query_claims` mit Begriff,
-   Bedingungen, Stichtag) und bekommt Datensätze mit IDs, Version,
-   Unsicherheit, Evidenzzusammenfassung.
-2. Für die Live-Schicht leitet ein Ableiter das Ergebnis zur Anfragezeit ab
-   und gibt den Ableitungspfad und die Release-ID zurück.
-3. Bei Bedarf: `get_provenance` bis zu den Beobachtungen.
+1. The model queries in a typed way via MCP (`query_claims` with term,
+   conditions, point in time) and receives records with IDs, version,
+   uncertainty, evidence summary.
+2. For the live layer a deriver derives the result at query time
+   and returns the derivation path and the release ID.
+3. If needed: `get_provenance` down to the observations.
 
-### 4.6 Gärtner
+### 4.6 Gardener
 
-Nachtlauf mit drei Aufgaben:
-- **Fehlende Kanten:** Ähnlichkeitssuche zwischen neuen Beobachtungen und
-  bestehenden Aussagen ohne Kante → Prüfeintrag `missed_dependency`.
-- **Stichproben:** zufällige Aussagen komplett neu ableiten
-  (`sample_for_audit`). Weicht das Ergebnis ab, fehlt irgendwo eine Kante.
-- **Lücken:** dünn belegte oder umstrittene Aussagen → Eintrag
-  `evidence_needed` mit Vorschlag, welche Beobachtung die Frage am besten
-  entscheiden würde.
+Nightly run with three tasks:
+- **Missing edges:** similarity search between new observations and
+  existing claims without an edge → review item `missed_dependency`.
+- **Samples:** re-derive random claims completely
+  (`sample_for_audit`). If the result differs, an edge is missing somewhere.
+- **Gaps:** thinly supported or contested claims → entry
+  `evidence_needed` with a suggestion which observation would best
+  settle the question.
 
-## 5. Komponenten
+## 5. Components
 
-| Komponente | Aufgabe | Technik |
+| Component | Task | Technology |
 |---|---|---|
-| Log | Beobachtungen | Postgres, Trigger verbietet UPDATE/DELETE |
-| Blob-Store | große Rohdaten | S3-kompatibel |
-| Outbox | Ereignisse transaktional | Tabelle + `NOTIFY` als Weckruf |
-| Router | Ereignis → Abonnement → Job | Worker, `FOR UPDATE SKIP LOCKED` |
-| Ableiter | Rechnen | Worker je Ableiter, versioniert |
-| Invalidierung | Abhängige finden | rekursive CTE |
-| Prüfer | Vorschläge prüfen | Pipeline aus Einzelprüfungen |
-| Gärtner | Lücken und fehlende Kanten | Nachtjob |
-| MCP-Server | Zugriff für Modelle | `mcp-interface.md` |
-| Latenter Index | schneller Zugriff je Modell | pgvector, neu baubar |
+| Log | observations | Postgres, trigger forbids UPDATE/DELETE |
+| Blob store | large raw data | S3-compatible |
+| Outbox | events transactionally | table + `NOTIFY` as wake-up call |
+| Router | event → subscription → job | worker, `FOR UPDATE SKIP LOCKED` |
+| Deriver | computing | one worker per deriver, versioned |
+| Invalidation | find dependents | recursive CTE |
+| Checker | check proposals | pipeline of individual checks |
+| Gardener | gaps and missing edges | nightly job |
+| MCP server | access for models | `mcp-interface.md` |
+| Latent index | fast access per model | pgvector, rebuildable |
 
-## 6. Zeit
+## 6. Time
 
-Bitemporal: `valid_from`/`valid_to` für fachliche Gültigkeit,
-`recorded_at`/`superseded_at` für den Wissensstand des Systems.
-`claims_as_of` beantwortet "Was wussten wir am Datum X?".
+Bitemporal: `valid_from`/`valid_to` for validity in the domain,
+`recorded_at`/`superseded_at` for the knowledge state of the system.
+`claims_as_of` answers "What did we know on date X?".
 
-## 7. Unsicherheit
+## 7. Uncertainty
 
-Aussagen tragen `confidence` und `confidence_kind` (`deterministic`,
-`calibrated`, `raw`). Zusätzlich liefert `claim_evidence` je Version die Zahl
-unterstützender, unabhängiger (verschiedene `lineage_key`) und
-widersprechender Belege. Zehn Belege aus derselben Studie zählen als einer.
+Claims carry `confidence` and `confidence_kind` (`deterministic`,
+`calibrated`, `raw`). In addition, `claim_evidence` provides per version the
+number of supporting, independent (different `lineage_key`) and
+contradicting pieces of evidence. Ten pieces of evidence from the same study
+count as one.
 
-## 8. Grenzen
+## 8. Limits
 
-- **Gewichte:** Konsolidierung ins Modell (Fine-Tuning) ist nicht Teil des
-  Systems. Das Gedächtnis kann aber Trainingsdaten mit Herkunft liefern.
-- **Latenter Direktzugriff:** Zugriff aus den Schichten des Modells heraus
-  braucht ein darauf trainiertes Modell. Das Schema lässt das zu, umgesetzt
-  wird zunächst Werkzeugzugriff.
-- **Empirische Wahrheit:** Das System entscheidet nicht, was wahr ist. Es
-  hält fest, was beobachtet wurde, was daraus folgt und wo Widersprüche sind.
+- **Weights:** Consolidation into the model (fine-tuning) is not part of the
+  system. The memory can, however, supply training data with provenance.
+- **Direct latent access:** Access from within the model's layers
+  requires a model trained for it. The schema allows it; for now tool access
+  is implemented.
+- **Empirical truth:** The system does not decide what is true. It records
+  what was observed, what follows from it and where contradictions are.

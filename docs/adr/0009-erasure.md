@@ -1,12 +1,12 @@
-# ADR-0009: Löschbarkeit im unveränderlichen Log
+# ADR-0009: Erasability in the immutable log
 
-Status: vorgeschlagen. Rechtliche Details je Anwendung prüfen.
+Status: proposed. Check legal details per application.
 
-## Entscheidung
-- Beobachtungen mit personenbezogenem Inhalt (vor allem Episoden) speichern
-  den Inhalt verschlüsselt mit eigenem Datenschlüssel (`data_key_id`).
-  Der Schlüssel liegt im Keystore, nicht in der Datenbank.
-- Löschen = Schlüssel vernichten (Crypto-Shredding) + abhängige Versionen per
-  Graph auf `retracted` setzen + Caches neu bauen.
-- Personenbezogenes gehört nie in den `public`-Scope und nie in Gewichte.
-- Öffentliche Messdaten und Quellen dürfen unverschlüsselt liegen.
+## Decision
+- Observations with personal content (mainly episodes) store the content
+  encrypted with their own data key (`data_key_id`).
+  The key lives in the keystore, not in the database.
+- Erasing = destroy the key (crypto-shredding) + set dependent versions to
+  `retracted` via the graph + rebuild caches.
+- Personal data never belongs in the `public` scope and never in weights.
+- Public measurements and sources may be stored unencrypted.

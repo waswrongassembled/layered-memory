@@ -1,29 +1,29 @@
-# ADR-0013: Keine personenbezogenen Daten in Herkunftslinien öffentlicher Quellen
+# ADR-0013: No personal data in lineages of public sources
 
-Status: angenommen (01.12.2026)
+Status: accepted (2026-12-01)
 
-## Kontext
-`testbed-plan.md` sah für Wikidata vor, `user` und `comment` je Revision
-abzurufen und unbelegte Aussagen mit `lineage_key = wikidata-user:<name>`
-zu führen. Benutzernamen sind teils Klarnamen, Kommentare enthalten oft
-Namen. Beides landete im `public`-Scope, entgegen ADR-0009 und
-`validation.md` (Review 01.12.2026, Befund A2).
+## Context
+`testbed-plan.md` planned to fetch `user` and `comment` per revision for
+Wikidata and to keep unreferenced claims with
+`lineage_key = wikidata-user:<name>`. Usernames are partly real names,
+comments often contain names. Both ended up in the `public` scope, contrary
+to ADR-0009 and `validation.md` (review 2026-12-01, finding A2).
 
-## Entscheidung
-- Wikidata: `user` und `comment` werden nicht abgerufen
-  (`rvprop=ids|timestamp|content`). Datensparsamkeit vor Bequemlichkeit.
-- Unbelegte Aussagen bekommen `lineage_key = wikidata:unreferenced`: eine
-  gemeinsame Linie. Ohne Quelle lässt sich keine Unabhängigkeit behaupten.
-- Allgemein: `lineage_key` im `public`-Scope enthält keine Personennamen
-  oder personenbezogenen Kennungen. Für Domäne 2 (Autorengruppen) wird vor
-  Beginn gesondert entschieden.
+## Decision
+- Wikidata: `user` and `comment` are not fetched
+  (`rvprop=ids|timestamp|content`). Data minimisation over convenience.
+- Unreferenced claims get `lineage_key = wikidata:unreferenced`: one shared
+  lineage. Without a source, no independence can be claimed.
+- In general: `lineage_key` in the `public` scope contains no personal names
+  or personal identifiers. For domain 2 (author groups) this is decided
+  separately before it starts.
 
-## Folgen
-+ Kein Personenbezug in L0 der Testdomäne 1.
-− Störfall 1 (Vandalismus) kann nicht über den Bearbeiter erkannt werden,
-  nur über den Wert. Das ist für den Testbed ausreichend, weil der Fall
-  synthetisch eingespielt wird.
+## Consequences
++ No personal data in L0 of test domain 1.
+− Fault scenario 1 (vandalism) cannot be detected via the editor, only via
+  the value. This is sufficient for the testbed because the case is injected
+  synthetically.
 
-## Verworfen
-- Gesalzener Hash des Benutzernamens: weiterhin pseudonymisierte
-  personenbezogene Daten im Sinne der DSGVO; Nutzen für den Testbed gering.
+## Rejected alternatives
+- Salted hash of the username: still pseudonymised personal data under the
+  GDPR; little benefit for the testbed.

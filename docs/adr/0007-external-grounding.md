@@ -1,23 +1,24 @@
-# ADR-0007: Erdung gegen die Außenwelt statt innerer Stimmigkeit
+# ADR-0007: Grounding in the outside world instead of internal coherence
 
-Status: vorgeschlagen
+Status: proposed
 
-## Kontext
-Auch ein geschlossenes, falsches Weltbild ist in sich stimmig. Ein System, das
-neue Aussagen nur gegen eigene Aussagen prüft, kann sich in eine Echokammer
-lernen, wie Menschen in Verschwörungstheorien.
+## Context
+Even a closed, wrong world view is internally coherent. A system that checks
+new claims only against its own claims can learn its way into an echo
+chamber, like people in conspiracy theories.
 
-## Entscheidung
-- Eine Aussage zählt nur so viel, wie sie auf Beobachtungen (L0) zurückführbar
-  ist. Aussagen, die nur auf anderen Aussagen ohne L0-Wurzel beruhen, werden
-  als `ungrounded` markiert (Gärtner).
-- Unabhängigkeit wird gezählt: Belege mit derselben `lineage_key` zählen als
-  einer. Eine Aussage aus zehn Zitaten derselben Studie hat einen Beleg.
-- Wo Belege dünn oder widersprüchlich sind, schlägt das System vor, welche
-  neue Beobachtung die Frage entscheidet (`evidence_needed`). Mit
-  automatisierten Laboren schließt sich hier der Kreis.
+## Decision
+- A claim counts only as much as it can be traced back to observations (L0).
+  Claims that rest only on other claims without an L0 root are marked
+  `ungrounded` (gardener).
+- Independence is counted: evidence with the same `lineage_key` counts as
+  one. A claim built from ten quotes of the same study has one piece of
+  evidence.
+- Where evidence is thin or contradictory, the system proposes which new
+  observation would settle the question (`evidence_needed`). With automated
+  labs the loop closes here.
 
-## Folgen
-+ Das System lernt an der Wirklichkeit, nicht an sich selbst.
-− Wo es keine Beobachtungen gibt (Recht, Ethik, Geschichte), trägt das
-  Modell nur als Quellenspeicher, nicht als Wahrheitsquelle.
+## Consequences
++ The system learns from reality, not from itself.
+− Where there are no observations (law, ethics, history), the model serves
+  only as a store of sources, not as a source of truth.

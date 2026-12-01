@@ -1,18 +1,18 @@
-# ADR-0011: Postgres zuerst
+# ADR-0011: Postgres first
 
-Status: angenommen (01.12.2026)
+Status: accepted (2026-12-01)
 
-## Entscheidung
-Log, Graph, Outbox, Prüfwarteschlange, Volltext und Vektoren (pgvector) in
-Postgres. Keine Graphdatenbank, kein RDF-Store, keine Message-Queue im
-ersten Schritt.
+## Decision
+Log, graph, outbox, review queue, full text and vectors (pgvector) in
+Postgres. No graph database, no RDF store, no message queue in the first
+step.
 
-## Begründung
-Transaktionale Konsistenz zwischen Beobachtung und Ereignis ohne verteiltes
-System. Truth Maintenance ist auf großen Datenmengen teuer, für einen Piloten
-aber unkritisch.
+## Rationale
+Transactional consistency between observation and event without a
+distributed system. Truth maintenance is expensive on large data volumes,
+but uncritical for a pilot.
 
-## Ausstiegspunkte
-- Outbox → Queue über Logical Replication.
-- Großer Graph → Datalog-Engine mit inkrementeller Materialisierung.
-- Austauschformat nach außen → Nanopublikationen (Export, kein Speicher).
+## Exit points
+- Outbox → queue via logical replication.
+- Large graph → Datalog engine with incremental materialisation.
+- Exchange format to the outside → nanopublications (export, not storage).

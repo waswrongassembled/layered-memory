@@ -1,239 +1,236 @@
-# Offene Fragen
+# Open questions
 
-1. **Pilotdomäne:** siehe `use-cases.md`.
-    → **Entschieden 01.12.2026:** Testdomänen Wikidata → OSV → OpenAlex + Retraction Watch (Briefing), MemDerive als Benchmark.
-2. **Ontologie:** eigene, bestehende (z. B. Wikidata, Fachontologien) oder
-   gemischt? Wer pflegt sie, und wie wird mit Begriffsänderungen umgegangen,
-   ohne den Graphen zu zerreißen?
-    → **Entschieden 01.12.2026:** eigene schlanke Begriffe mit Verweis auf externe IDs (z. B. `place.population` ↔ P1082); Umbenennung nur über neuen Begriff + Alias, Abonnements folgen Aliasen. → ADR-0016.
-3. **Ableitungslogik:** Welche Ableiter sind Regeln, Berechnungen, Modelle?
-   Wie entscheidet ein Ableiter bei widersprüchlichen Daten: gar nicht
-   (`contested`), gewichtet nach Unsicherheit oder nach Qualität der Linie?
-    → **Entschieden 01.12.2026:** markieren, nicht gewichten: Systemregel wählt Hauptwert, Widerspruch wird `contested` + Prüfeintrag. Gewichtung nach Linienqualität frühestens mit Daten aus Domäne 3.
-4. **Aufnahme unstrukturierter Quellen:** Nur strukturierte Rohdaten oder auch
-   automatische Zerlegung von Texten (Autoformalisierung)? Das zweite ist
-   deutlich schwieriger und die größte Verlustquelle.
-    → **Entschieden 01.12.2026:** zunächst nur strukturierte Quellen. Texte frühestens nach M10, dann als Modell-Ableiter über `proposals` mit Pflicht-Evidenz, nie direkt nach L0.
-5. **Granularität von Aussagen:** Wann sind zwei Bedingungen gleich genug, um
-   dieselbe Aussage zu sein? Aktuell exakter JSON-Vergleich, das ist zu streng.
-    → **Entschieden 01.12.2026:** Normalisierung der Bedingungen je Begriff, Teil des Wertvertrags je Begriff (mit #14). → ADR-0015; erster Fall: Stichtag → Jahr (#20).
-6. **Kosten der Invalidierung:** Ab welcher Graphgröße reicht die rekursive CTE
-   nicht mehr? Messen, bevor eine Datalog-Engine eingeführt wird.
-    → **Stand 01.12.2026:** offen, wird über die Engpassmessung beantwortet (Domäne 1: max. Tiefe 3, kein Engpass bei der CTE; synthetische Vervielfachung steht aus).
-7. **Konfidenz-Kalibrierung:** Gegen welche Prüfdaten werden Modell-Ableiter
-   kalibriert?
-    → **Entschieden 01.12.2026:** Retraction Watch als Prüfmenge für den Modell-Ableiter in Domäne 3; Kalibrierung per Zuverlässigkeitsdiagramm, festlegen vor M8.
-8. **Latenter Index:** Welches Embedding-Modell, und lohnt Stufe 2 gegenüber
-   typisierten Abfragen überhaupt? Erst nach Messung entscheiden.
-    → **Entschieden 01.12.2026:** erst messen, ab M4: MCP zunächst nur typisiert; Embeddings nur, wenn Fragen aus `testbed/questions.md` typisiert nicht beantwortbar sind; lokales Modell bevorzugt (DSGVO).
-9. **Konsolidierung in Gewichte:** Bewusst außen vor. Falls später: nur aus
-   Aussagen mit ausreichender unabhängiger Evidenz, nie aus `user`-Scopes.
-    → **Stand 01.12.2026:** unverändert außen vor.
-10. **Löschung:** Granularität der Datenschlüssel bei Episoden mit mehreren
-    Personen.
-    → **Entschieden 01.12.2026:** ein Datenschlüssel je betroffener Person; Episoden mit mehreren Personen je Person verschlüsselt. Löschung löst die normale Invalidierung aus, abgeleitete Aussagen werden neu berechnet oder zurückgezogen. → ADR-0017 (vorgeschlagen). **Offen:** Zurückziehen allein schließt A3 nicht, weil abgeleitete Werte im Klartext bleiben; ADR-0017 schlägt physisches Entfernen der abgeleiteten Inhalte vor – zu bestätigen.
-11. **Scope-Vererbung:** starre Regel „Kanten nur nach oben“ (ADR-0008) oder
-    Schnittmenge der Quell-Scopes wie bei MAP-Graph? Letzteres ist flexibler,
-    aber schwerer zu prüfen.
-    → **Entschieden 01.12.2026:** starre Regel nach ADR-0008 bleibt; Wechsel nur bei konkretem Anwendungsfall.
-12. **Feinere Invalidierung:** Vor `stale` prüfen, ob eine Aussage über einen
-    anderen, nicht betroffenen Pfad noch gestützt ist (vgl. Dependency-Guided
-    Rollback Repair). Spart Neuberechnungen, macht die Invalidierung teurer.
-    → **Entschieden 01.12.2026:** zurückgestellt; in Domäne 1 kein Bedarf (max. Tiefe 3, Median 145 ms je Monat). Neu bewerten bei OSV.
-13. **Nutzen der Kaskade messen:** PACMI fand bei kleiner Gedächtnisgröße
-    keinen signifikanten Effekt auf Endantworten. Im Testbed explizit prüfen,
-    ab welcher Größe und Tiefe die Kaskade die Antworten messbar verbessert.
-    Präzisiert nach Lektüre (`docs/research/pacmi.md`, `memderive.md`):
-    Die Autoren erklären den Nullbefund damit, dass die neue Evidenz fast
-    immer im Antwortkontext stand (Erklärung, nicht getestet). Ablation daher zusätzlich danach trennen, ob die
-    geänderte Grundlage im Kontext steht; Zielgröße Refresh bei impliziten
-    Änderungen (MemDerive).
-    → **Entschieden 01.12.2026:** Ablation mit drei Varianten (Kaskade an; nur L0 + Live-Berechnung; veralteter Stand), getrennt danach, ob die geänderte Grundlage im Modellkontext steht. Zielgröße: Refresh bei impliziten Änderungen (MemDerive).
-14. **Übernahmen aus der Forschung** (Vorarbeit laut `testbed-plan.md`):
-    Wertvertrag je Begriff und semantischer Rückzug (StateFuse →
-    Schwachstelle 5), Reparatur nach Art des Abhängigen und Gating
-    irreversibler Werkzeuge (MemTX → Schwachstellen 6 und 8), gestufte
-    Gültigkeitszustände (PACMI). Details und Begründung in
-    `docs/research/`; Entscheidung je Übernahme als ADR.
-    → **Entschieden 01.12.2026:** alle vier übernehmen, je als eigenes ADR: Wertvertrag je Begriff zuerst (gebraucht für #5 und Early Cutoff), Reparatur nach Art des Abhängigen mit M5, Gating irreversibler Werkzeuge mit M4, gestufte Gültigkeit danach.
-15. **Abweichungen vom Testbed-Plan (entschieden 01.12.2026):** Phase 1
-    ohne `user`/`comment`, Phase 2 `lineage_key` für unbelegte Werte
-    `wikidata:unreferenced` (ADR-0013). Kernkorrekturen M0 vor Phase 2
+1. **Pilot domain:** see `use-cases.md`.
+    → **Decided 2026-12-01:** test domains Wikidata → OSV → OpenAlex + Retraction Watch (briefing), MemDerive as benchmark.
+2. **Ontology:** our own, an existing one (e.g. Wikidata, domain ontologies)
+   or a mix? Who maintains it, and how are changes to terms handled without
+   tearing the graph apart?
+    → **Decided 2026-12-01:** our own lean terms with references to external IDs (e.g. `place.population` ↔ P1082); renaming only via a new term + alias, subscriptions follow aliases. → ADR-0016.
+3. **Derivation logic:** Which derivers are rules, computations, models?
+   How does a deriver decide on contradictory data: not at all
+   (`contested`), weighted by uncertainty, or by lineage quality?
+    → **Decided 2026-12-01:** flag, do not weight: a system rule picks the main value, a contradiction becomes `contested` + review item. Weighting by lineage quality at the earliest with data from domain 3.
+4. **Ingesting unstructured sources:** Only structured raw data, or also
+   automatic decomposition of texts (autoformalisation)? The second is
+   considerably harder and the biggest source of loss.
+    → **Decided 2026-12-01:** structured sources only for now. Texts at the earliest after M10, then as a model deriver via `proposals` with mandatory evidence, never directly into L0.
+5. **Granularity of claims:** When are two conditions equal enough to be the
+   same claim? Currently exact JSON comparison, which is too strict.
+    → **Decided 2026-12-01:** normalisation of conditions per term, part of the value contract per term (with #14). → ADR-0015; first case: point in time → year (#20).
+6. **Cost of invalidation:** At what graph size is the recursive CTE no
+   longer enough? Measure before introducing a Datalog engine.
+    → **Status 2026-12-01:** open, will be answered by the bottleneck measurement (domain 1: max. depth 3, no bottleneck in the CTE; synthetic multiplication still pending).
+7. **Confidence calibration:** Against which validation data are model
+   derivers calibrated?
+    → **Decided 2026-12-01:** Retraction Watch as the validation set for the model deriver in domain 3; calibration via reliability diagram, to be fixed before M8.
+8. **Latent index:** Which embedding model, and is stage 2 worth it compared
+   to typed queries at all? Decide only after measuring.
+    → **Decided 2026-12-01:** measure first, from M4: MCP typed only for now; embeddings only if questions from `testbed/questions.md` cannot be answered with typed queries; local model preferred (GDPR).
+9. **Consolidation into weights:** Deliberately left out. If later: only from
+   claims with sufficient independent evidence, never from `user` scopes.
+    → **Status 2026-12-01:** still left out.
+10. **Erasure:** Granularity of data keys for episodes involving several
+    people.
+    → **Decided 2026-12-01:** one data key per affected person; episodes involving several people are encrypted per person. Erasure triggers normal invalidation, derived claims are recomputed or retracted. → ADR-0017 (proposed). **Open:** Retracting alone does not close A3, because derived values remain in plaintext; ADR-0017 proposes physically removing the derived content – to be confirmed.
+11. **Scope inheritance:** strict rule "edges only upwards" (ADR-0008) or
+    intersection of the source scopes as in MAP-Graph? The latter is more
+    flexible but harder to verify.
+    → **Decided 2026-12-01:** the strict rule from ADR-0008 stays; switch only for a concrete use case.
+12. **Finer invalidation:** Before `stale`, check whether a claim is still
+    supported via another, unaffected path (cf. Dependency-Guided Rollback
+    Repair). Saves recomputations, makes invalidation more expensive.
+    → **Decided 2026-12-01:** deferred; no need in domain 1 (max. depth 3, median 145 ms per month). Re-evaluate with OSV.
+13. **Measure the benefit of the cascade:** PACMI found no significant effect
+    on final answers at small memory size. Check explicitly in the testbed
+    from what size and depth the cascade measurably improves answers.
+    Refined after reading (`docs/research/pacmi.md`, `memderive.md`):
+    The authors explain the null result by the new evidence almost always
+    being in the answer context (explanation, not tested). The ablation should
+    therefore additionally be split by whether the changed basis is in the
+    context; target metric refresh on implicit changes (MemDerive).
+    → **Decided 2026-12-01:** ablation with three variants (cascade on; L0 only + live computation; stale state), split by whether the changed basis is in the model context. Target metric: refresh on implicit changes (MemDerive).
+14. **Adoptions from the research** (preparatory work per `testbed-plan.md`):
+    value contract per term and semantic retraction (StateFuse →
+    weakness 5), repair by type of dependent and gating of irreversible
+    tools (MemTX → weaknesses 6 and 8), graded validity states (PACMI).
+    Details and rationale in `docs/research/`; one ADR per adoption.
+    → **Decided 2026-12-01:** adopt all four, each as its own ADR: value contract per term first (needed for #5 and early cutoff), repair by type of dependent with M5, gating of irreversible tools with M4, graded validity after that.
+15. **Deviations from the testbed plan (decided 2026-12-01):** phase 1
+    without `user`/`comment`, phase 2 `lineage_key` for unreferenced values
+    `wikidata:unreferenced` (ADR-0013). Core corrections M0 before phase 2
     (`docs/roadmap.md`).
-16. **Abweichungen in Testbed-Phase 1 (01.12.2026), zur Bestätigung:**
-    - Python 3.15 statt 3.12 (3.12 nicht installiert); Code ohne
-      3.13+-Merkmale geschrieben.
-    - Auswahlregel um „kein Auflösungsdatum (P576)“ ergänzt; sonst war das
-      historische Königreich Großbritannien mit London enthalten. Ergebnis:
-      49 Staaten, 49 Hauptstädte. Kosovo ist enthalten, weil Wikidata es als
-      souveränen Staat führt; transkontinentale Staaten nur, soweit
-      Wikidata P30 = Europa setzt. Die Regel ist reproduzierbar, aber
-      Wikidatas Sicht, nicht unsere.
-    - Zusätzlich P2044 (Höhe) abgerufen, damit Störfall 4 auf echten Daten
-      läuft.
-    - Cache speichert nicht das vollständige Item-JSON je Revision, sondern
-      nur die unveränderten Aussagen der fünf Eigenschaften (13,2 GB
-      Rohinhalt im Fenster, nicht sinnvoll lokal vorzuhalten). Für L0 ist
-      das Rohinhalt im Sinne von Schwachstelle 2; andere Eigenschaften
-      erfordern einen neuen Abruf.
-    - Ausgangszustand: Die letzte Revision vor Fensterbeginn wird als
-      `baseline` mitgeführt, sonst fehlen unveränderte Werte.
-    - Zeitfenster fest: 01.12.2016 bis 01.12.2026 (in `entities.json`).
-    - Datenverzeichnis per `LM_DATA_DIR` außerhalb des Repos, weil das Repo
-      in iCloud Drive liegt.
-    → **Entschieden 01.12.2026:** alle Abweichungen bestätigt.
-17. **Abbildung auf L0 in Testbed-Phase 2 (01.12.2026), zur Bestätigung:**
-    - Herkunftslinie aus der ersten Referenz nach Vorrang: „stated in“
-      (P248) → `wd:<Q>`, „publisher“ (P123) → `wd:<Q>`, URL (P854) → nur
-      Host `url:<host>`, „imported from“ (P143/P4656) → `imported:<…>`,
-      sonst `ref:<Eigenschaft>`; ohne Referenz `wikidata:unreferenced`
-      (ADR-0013). **Annahme:** Dieselbe Quelle kann unter zwei Schlüsseln
-      auftauchen (z. B. Statistikamt als `wd:` und als `url:`); die Zählung
-      unabhängiger Linien überschätzt dann. Abgleich erst, wenn Phase 3
-      `contested` zu häufig auslöst.
-    - Ergebnis: 385 Linien; 3.399 von 7.292 Beobachtungen (47 %) ohne
-      Referenz, also in einer Linie. Das schwächt den Nachweis
-      „unabhängige Herkunftslinien“ in Domäne 1 deutlich.
-    - Auch „geändert“ überholt die vorige Beobachtung desselben Statements
-      (Plan nennt das nur für „entfernt“); sonst zählten alter und neuer
-      Wert gleichzeitig als aktuell. Wird ein entferntes Statement später
-      neu angelegt, überholt die neue Beobachtung nichts.
-    - `references` selbst nicht im Payload, nur `reference_count` und die
-      Linie (Datensparsamkeit; Referenz-URLs sind im Cache).
-    - `conditions` nur aus P585, nach Genauigkeit gekürzt (`2011`,
-      `2011-03`, `2011-03-01`). Start/Ende bei P6 (P580/P582) bleiben in
-      `payload.qualifiers`; Phase 3 entscheidet, ob sie Bedingungen werden.
-    - Einheiten nicht normalisiert (Fläche in km², m², ha); das macht
-      Phase 3.
-    - Treiber `psycopg` 3.3.9.
-    → **Entschieden 01.12.2026:** Regel bleibt; Abgleich derselben Quelle unter zwei Schlüsseln erst, wenn Messungen eine Verfälschung zeigen.
-18. **Regeln der Ableiter in Testbed-Phase 3 (01.12.2026), zur Bestätigung**
+16. **Deviations in testbed phase 1 (2026-12-01), for confirmation:**
+    - Python 3.15 instead of 3.12 (3.12 not installed); code written without
+      3.13+ features.
+    - Selection rule extended by "no dissolution date (P576)"; otherwise the
+      historical Kingdom of Great Britain with London was included. Result:
+      49 states, 49 capitals. Kosovo is included because Wikidata lists it as
+      a sovereign state; transcontinental states only where Wikidata sets
+      P30 = Europe. The rule is reproducible, but it is Wikidata's view, not
+      ours.
+    - Additionally fetched P2044 (elevation) so that fault scenario 4 runs
+      on real data.
+    - The cache does not store the full item JSON per revision, only the
+      unchanged statements of the five properties (13.2 GB of raw content in
+      the window, not sensible to keep locally). For L0 this is raw content
+      in the sense of weakness 2; other properties require a new fetch.
+    - Initial state: the last revision before the window start is carried
+      along as `baseline`, otherwise unchanged values are missing.
+    - Time window fixed: 2016-12-01 to 2026-12-01 (in `entities.json`).
+    - Data directory via `LM_DATA_DIR` outside the repo, because the repo
+      lives in iCloud Drive.
+    → **Decided 2026-12-01:** all deviations confirmed.
+17. **Mapping to L0 in testbed phase 2 (2026-12-01), for confirmation:**
+    - Lineage from the first reference by precedence: "stated in"
+      (P248) → `wd:<Q>`, "publisher" (P123) → `wd:<Q>`, URL (P854) → host
+      only `url:<host>`, "imported from" (P143/P4656) → `imported:<…>`,
+      otherwise `ref:<property>`; without a reference `wikidata:unreferenced`
+      (ADR-0013). **Assumption:** The same source can appear under two keys
+      (e.g. a statistics office as `wd:` and as `url:`); the count of
+      independent lineages then overestimates. Reconciliation only once phase 3
+      triggers `contested` too often.
+    - Result: 385 lineages; 3,399 of 7,292 observations (47 %) without a
+      reference, i.e. in one lineage. This considerably weakens the evidence
+      for "independent lineages" in domain 1.
+    - "Changed" also supersedes the previous observation of the same statement
+      (the plan only mentions this for "removed"); otherwise old and new
+      value counted as current at the same time. If a removed statement is
+      created again later, the new observation supersedes nothing.
+    - `references` itself not in the payload, only `reference_count` and the
+      lineage (data minimisation; reference URLs are in the cache).
+    - `conditions` only from P585, truncated by precision (`2011`,
+      `2011-03`, `2011-03-01`). Start/end for P6 (P580/P582) stay in
+      `payload.qualifiers`; phase 3 decides whether they become conditions.
+    - Units not normalised (area in km², m², ha); phase 3 does that.
+    - Driver `psycopg` 3.3.9.
+    → **Decided 2026-12-01:** rule stays; reconciling the same source under two keys only once measurements show a distortion.
+18. **Deriver rules in testbed phase 3 (2026-12-01), for confirmation**
     (`testbed/derivers.py`):
-    - `current_value` je (Begriff, Stadt, Stichtag): `deprecated` und
-      „kein Wert“ fallen weg; bevorzugter Rang vor normalem; Teilwerte mit
-      P518/P1539/P1540 (Stadtteil, nur Männer/Frauen) fallen weg – sonst
-      wurde Bern 2024 mit 4.419 statt 146.455 Einwohnern geführt. Bei Staat
-      und Regierungschef zählen Statements ohne Endzeitpunkt (P582), falls
-      vorhanden. Hauptwert: belegte Linie vor `wikidata:unreferenced`,
-      dann jüngste Beobachtung. **Annahme:** Diese Auswahl ist eine
-      Systemregel, keine Wahrheitsaussage.
-    - Andere Werte: innerhalb 1 % → `supports`; darüber und andere Linie →
-      `contradicts` (→ `contested`); gleiche Linie mit anderem Wert → keine
-      Kante. Probelauf: 12 von 1.312 Aussagen `contested` (v. a. Prag und
-      Paris historisch, Höhe von Wien und Riga).
-    - Einheiten nur nach geprüfter Liste (km², m², ha; m, ft; Einwohner,
-      Mensch); unbekannte Einheiten (z. B. „2021“, „Metra“ – Eingabefehler
-      in Wikidata) und einheitenlose Flächen werden verworfen, nicht
-      geraten. 34 Ziele ohne gültigen Wert.
-    - `current_value` liest Herkunft (`reads_provenance = true`), wird also
-      nie fortgeschrieben (ADR-0014); die vier anderen lesen nur Werte.
-    - Plan nennt `population_series` L1; sie hängt hier von den
-      `current_value`-Aussagen ab (Tiefe 2), damit Rang- und Widerspruchs-
-      regeln nicht doppelt existieren.
-    - `population_density`: jüngster Stichtag der Einwohnerzahl durch
-      jüngste datierte Fläche, sonst undatierte Fläche.
-    - `growth_rate` (Begriff `place.population_growth`): CAGR vom jüngsten
-      Stichtag zum jüngsten, der mindestens 10 Jahre früher liegt, sonst zum
-      frühesten; jahresgenau.
-    - `ranking_by_population`: je Jahr ab 2010 (Subjekt
-      `capitals:europe`, Bedingung `year`), je Stadt der genaueste Stichtag
-      im Jahr. Städte ohne Wert im Jahr fehlen in der Liste.
-    → **Entschieden 01.12.2026:** Regeln bestätigt.
-19. **Befunde aus Testbed-Phase 4 (Worker, 01.12.2026):**
-    - Ein Job = eine Transaktion (`claim_jobs` mit Limit 1). Absturz
-      zwischen und innerhalb von Jobs: gleicher Endstand
-      (`make testbed-crash`). Die Lease wirkt nur bei mehreren Prozessen.
-    - Worker-Regeln ohne Schemaänderung: Eingangs-Job, dessen Auslöser
-      eine gleichwertige Version ist, wird übersprungen; Ergebnis gleich
-      aktueller nicht-veralteter Version (Wert + Fingerabdruck) wird nicht
-      geschrieben; Eingangs-Jobs rechnen immer neu (Fortschreiben dort wäre
-      falsch, weil eine neue Eingabe noch keine Kante hat).
-    - **Early Cutoff greift beim Laden in einem Stück fast nie:**
-      gesamter Strom auf einmal → 273 gleichwertige Versionen, aber 0
-      Fortschreibungen. Eingangs-Jobs (Tiefe 0) rechnen die Abhängigen neu,
-      bevor deren Invalidierungs-Job drankommt. Die Ersparnis nach ADR-0014
-      hängt also von der Schrittgröße ab; Phase 5 misst je Monat. Für E2
-      (Kaskaden-Ablation) relevant.
-    - **Engpass `claim_jobs`:** prüft `job_ready` für alle wartenden Jobs,
-      bevor sortiert und begrenzt wird → Aufwand je Job wächst mit der
-      Warteschlange. Gesamter Strom: 10.524 Jobs in 126 s (12 ms/Job),
-      Worker-Prozess 4 % CPU, also Datenbank. Gegenmaßnahme (erst prüfen,
-      dann bereit; Bündelung) gehört zu E1, noch nicht umgesetzt.
-    → **Entschieden 01.12.2026:** (E1) `claim_jobs` beheben, Laufzeitgrenze 5 s je Monatsschritt.
-20. **Doppelte Jahre in Einwohner-Zeitreihen (Befund aus der Ansicht,
-    01.12.2026):** Wikidata führt dieselbe Stadt oft mit Stichtag `2016`
-    und `2016-01-01` als getrennte Statements, teils mit verschiedenen
-    Werten (Wien 2016: 1.863.881 bzw. 1.840.573). `current_value` behandelt
-    das als zwei Aussagen (Bedingung verschieden), also kein `contested`;
-    `population_series` enthält beide Punkte, `growth_rate` rechnet
-    jahresgenau und kann je nach Wahl abweichen. Entscheidung offen:
-    Stichtage auf Jahr normalisieren (dann `contested` bei Abweichung)
-    oder so lassen. Umfang: 26 Paare (Stadt, Jahr) mit mehr als einer
-    Einwohner-Aussage.
-    → **Entschieden 01.12.2026:** Stichtage der Aussagen auf das Jahr kürzen (`derivers.claim_conditions`); L0 bleibt unverändert. Ergebnis: 1.445 statt 1.471 Aussagen, 28 statt 12 `contested`, weiterhin verlustfrei.
-21. **Befunde und Abweichungen aus M4 (MCP, 01.12.2026):**
-    - SDK `mcp` 2.3.0 (`mcp.server.mcpserver.MCPServer`), Transport stdio.
-      Scope und Akteur aus der Umgebung als Stellvertreter für die
-      Authentifizierung; echte Authentifizierung fehlt.
-    - Lesen über `lm_reader` mit RLS; Read-Set und Episoden schreibt der
-      Server über eine Eigentümer-Verbindung (kein Werkzeug schreibt
-      Aussagen). **Annahme:** genügt für das Testbed; für Betrieb eine
-      eigene Schreibrolle nur mit `record_episode`.
-    - **Read-Set gilt je Aufgabe:** Erst sammelte die Sitzung alles; nach
-      einer breiten Abfrage (alle Einwohnerzahlen) hing die nächste
-      Episode an 1.104 Aussagen und wäre bei fast jeder Änderung als
-      betroffen gemeldet worden. Jetzt leert `record_episode` das Read-Set.
-      Offen: breite Abfragen bleiben grob (wer 1.000 Werte liest, hängt an
-      1.000); feinere Erfassung (nur tatsächlich verwendete Werte) braucht
-      Mitwirkung des Agenten.
-    - `get_history` zählt nicht zum Read-Set (Historie ist kein aktuelles
-      Wissen); `get_provenance` schon (alle Versionen auf dem Pfad).
-    - Nicht umgesetzt: `propose_claim`, `report_contradiction`,
-      `find_similar`, Releases als Lesestand. `as_of` liefert den
-      Wissensstand der Datenbank (`recorded_at`), im Testbed also
-      Abspielzeit, nicht Wikidata-Zeit (Review A6).
-    - Episoden im `public`-Scope werden abgelehnt (Datenschutz);
-      Verschlüsselung nach ADR-0017 noch nicht umgesetzt.
-22. **Befunde aus Testbed-Phase 6 (Störfälle, 01.12.2026):**
-    - Alle fünf Fälle mit erwartetem Ergebnis (`make testbed-faults`).
-    - Neues Abonnement erreicht nur neue Beobachtungen; vorhandene Daten
-      werden nicht nachträglich abgeleitet (kein Backfill). Das entspricht
-      dem Plan, ist für den Betrieb aber zu wenig: Ein neuer Ableiter
-      braucht einen Rollout über den Bestand (Jobgrund `rollout` gibt es im
-      Schema, genutzt wird er nicht). Vorschlag: Rollout-Befehl, der je
-      Abonnement Ziele aus dem Bestand erzeugt, mit Schattenmodus davor.
-      → **Entschieden und umgesetzt 01.12.2026:** ADR-0020, schema/014,
+    - `current_value` per (term, city, point in time): `deprecated` and
+      "no value" are dropped; preferred rank before normal; partial values with
+      P518/P1539/P1540 (district, men only/women only) are dropped – otherwise
+      Bern 2024 was reported with 4,419 instead of 146,455 inhabitants. For state
+      and head of government, statements without an end time (P582) count, if
+      present. Main value: referenced lineage before `wikidata:unreferenced`,
+      then the most recent observation. **Assumption:** This selection is a
+      system rule, not a statement of truth.
+    - Other values: within 1 % → `supports`; above that and a different lineage →
+      `contradicts` (→ `contested`); same lineage with a different value → no
+      edge. Trial run: 12 of 1,312 claims `contested` (mainly Prague and
+      Paris historically, elevation of Vienna and Riga).
+    - Units only from a verified list (km², m², ha; m, ft; inhabitants,
+      human); unknown units (e.g. "2021", "Metra" – input errors
+      in Wikidata) and area values without units are discarded, not
+      guessed. 34 targets without a valid value.
+    - `current_value` reads provenance (`reads_provenance = true`), so it is
+      never carried forward (ADR-0014); the four others read only values.
+    - The plan lists `population_series` as L1; here it depends on the
+      `current_value` claims (depth 2), so that rank and contradiction
+      rules do not exist twice.
+    - `population_density`: most recent point in time of the population
+      divided by the most recent dated area, otherwise undated area.
+    - `growth_rate` (term `place.population_growth`): CAGR from the most recent
+      point in time to the most recent one at least 10 years earlier, otherwise to the
+      earliest; year precision.
+    - `ranking_by_population`: per year from 2010 (subject
+      `capitals:europe`, condition `year`), per city the most precise point in time
+      in the year. Cities without a value in the year are missing from the list.
+    → **Decided 2026-12-01:** rules confirmed.
+19. **Findings from testbed phase 4 (worker, 2026-12-01):**
+    - One job = one transaction (`claim_jobs` with limit 1). Crash
+      between and within jobs: same final state
+      (`make testbed-crash`). The lease only takes effect with several processes.
+    - Worker rules without schema change: an input job whose trigger
+      is an equivalent version is skipped; a result equal to the
+      current non-stale version (value + fingerprint) is not
+      written; input jobs always recompute (carrying forward there would be
+      wrong, because a new input has no edge yet).
+    - **Early cutoff almost never applies when loading in one piece:**
+      whole stream at once → 273 equivalent versions, but 0
+      carry-forwards. Input jobs (depth 0) recompute the dependents
+      before their invalidation job is due. The savings under ADR-0014
+      therefore depend on the step size; phase 5 measures per month. Relevant
+      for E2 (cascade ablation).
+    - **Bottleneck `claim_jobs`:** checks `job_ready` for all waiting jobs
+      before sorting and limiting → effort per job grows with the
+      queue. Whole stream: 10,524 jobs in 126 s (12 ms/job),
+      worker process 4 % CPU, so it is the database. Countermeasure (check
+      first, then ready; batching) belongs to E1, not yet implemented.
+    → **Decided 2026-12-01:** (E1) fix `claim_jobs`, runtime limit 5 s per monthly step.
+20. **Duplicate years in population time series (finding from the view,
+    2026-12-01):** Wikidata often lists the same city with point in time `2016`
+    and `2016-01-01` as separate statements, sometimes with different
+    values (Vienna 2016: 1,863,881 and 1,840,573 respectively). `current_value` treats
+    this as two claims (condition differs), so no `contested`;
+    `population_series` contains both points, `growth_rate` computes
+    at year precision and can differ depending on the choice. Decision open:
+    normalise points in time to the year (then `contested` on deviation)
+    or leave as is. Extent: 26 pairs (city, year) with more than one
+    population claim.
+    → **Decided 2026-12-01:** truncate the points in time of the claims to the year (`derivers.claim_conditions`); L0 stays unchanged. Result: 1,445 instead of 1,471 claims, 28 instead of 12 `contested`, still loss-free.
+21. **Findings and deviations from M4 (MCP, 2026-12-01):**
+    - SDK `mcp` 2.3.0 (`mcp.server.mcpserver.MCPServer`), transport stdio.
+      Scope and actor from the environment as a stand-in for
+      authentication; real authentication is missing.
+    - Reading via `lm_reader` with RLS; the server writes read set and episodes
+      via an owner connection (no tool writes
+      claims). **Assumption:** sufficient for the testbed; for operation a
+      separate write role with only `record_episode`.
+    - **The read set applies per task:** At first the session collected everything; after
+      a broad query (all population figures) the next
+      episode was attached to 1,104 claims and would have been reported as
+      affected on almost every change. Now `record_episode` clears the read set.
+      Open: broad queries stay coarse (whoever reads 1,000 values is attached to
+      1,000); finer capture (only values actually used) needs
+      cooperation from the agent.
+    - `get_history` does not count towards the read set (history is not current
+      knowledge); `get_provenance` does (all versions on the path).
+    - Not implemented: `propose_claim`, `report_contradiction`,
+      `find_similar`, releases as a read state. `as_of` returns the
+      knowledge state of the database (`recorded_at`), in the testbed therefore
+      replay time, not Wikidata time (review A6).
+    - Episodes in the `public` scope are rejected (data protection);
+      encryption under ADR-0017 not yet implemented.
+22. **Findings from testbed phase 6 (fault scenarios, 2026-12-01):**
+    - All five cases with the expected result (`make testbed-faults`).
+    - A new subscription only reaches new observations; existing data
+      is not derived retroactively (no backfill). This matches the
+      plan, but is too little for operation: a new deriver
+      needs a rollout over the existing data (job reason `rollout` exists in the
+      schema, but is not used). Proposal: rollout command that creates targets
+      from the existing data per subscription, with shadow mode first.
+      → **Decided and implemented 2026-12-01:** ADR-0020, schema/014,
       `make testbed-rollout`.
-    - Vandalismus-Rücknahme: Werte danach identisch, aber 5 neue
-      Versionen und keine Fortschreibung – Eingangs-Jobs rechnen neu (vgl.
-      #19). Herkunft zeigt korrekt auf die Rücknahme-Revision.
-    - Schattenmodus vergleicht exakt: Rundung auf ganze Einwohner/km² gilt
-      als Abweichung. Mit Wertvertrag (ADR-0015) wäre Toleranz je Begriff
-      möglich.
+    - Vandalism revert: values identical afterwards, but 5 new
+      versions and no carry-forward – input jobs recompute (cf.
+      #19). Provenance correctly points to the revert revision.
+    - Shadow mode compares exactly: rounding to whole inhabitants/km² counts
+      as a deviation. With a value contract (ADR-0015) a tolerance per term
+      would be possible.
 
-23. **Zwei Toleranzen statt einer (Befund M5, Wertvertrag, 01.12.2026):**
-    ADR-0015 sieht eine Gleichheit je Begriff für Early Cutoff *und*
-    supports/contradicts vor. Im Testbed geht das nicht zusammen: Mit 1 %
-    Toleranz beim Cutoff würden Dichte und Wachstum aus der alten
-    Einwohnerzahl fortgeschrieben und die Prüfung „verlustfrei gegen
-    Neuberechnung“ bräche, obwohl fachlich nichts falsch ist. Umgesetzt:
-    Vertrag für Cutoff im Testbed exakt; die 1 % für Stützung bleiben im
-    Ableiter. Drift ist abgesichert (Vergleich gegen den Anker der
-    Gleichwertigkeitskette, Beispiel 6). Vorschlag: zwei Felder im
-    Vertrag (`agreement_tolerance` für Stützung, `cutoff_tolerance` für
-    Fortschreibung) und die Verlustfrei-Prüfung nach Vertrag statt
-    exakt. Messung dazu in M6: Wie viele Neuberechnungen spart eine
-    Cutoff-Toleranz, und ändert sie Antworten?
-24. **Entscheidungsregeln wirken nicht auf abgeleitete Werte (M5,
-    ADR-0018):** `answer` mit `latest_recorded@1` kann für Wien eine
-    andere Einwohnerzahl liefern, die Dichte bleibt aber aus dem
-    gespeicherten Hauptwert gerechnet. Optionen: (a) so lassen und in der
-    Antwort kennzeichnen, (b) abhängige Werte live mit der gewählten
-    Alternative nachrechnen (nur für reine Rechen-Ableiter möglich),
-    (c) je Regel eigene L1-Spur. Empfehlung (a) jetzt, (b) wenn Agenten
-    das in M6 tatsächlich brauchen.
-    → **Entschieden 01.12.2026:** (a) kennzeichnen, (b) erst bei Bedarf
-    aus M6.
-23. → (Nachtrag zu #23) **Entschieden 01.12.2026:** zwei Toleranzen (`agreement_tolerance`,
-    `cutoff_tolerance`), Verlustfrei-Prüfung nach Vertrag, Wirkung in M6
-    messen. Neues ADR, ADR-0015 ergänzt.
+23. **Two tolerances instead of one (finding M5, value contract, 2026-12-01):**
+    ADR-0015 provides one equality per term for early cutoff *and*
+    supports/contradicts. In the testbed these do not fit together: with 1 %
+    tolerance at the cutoff, density and growth would be carried forward from the old
+    population figure and the check "loss-free against
+    recomputation" would break, although nothing is wrong from a domain point of view. Implemented:
+    contract for cutoff exact in the testbed; the 1 % for support stay in
+    the deriver. Drift is guarded against (comparison against the anchor of the
+    equivalence chain, example 6). Proposal: two fields in the
+    contract (`agreement_tolerance` for support, `cutoff_tolerance` for
+    carry-forward) and the loss-free check per contract instead of
+    exact. Measurement for this in M6: How many recomputations does a
+    cutoff tolerance save, and does it change answers?
+24. **Decision rules do not act on derived values (M5,
+    ADR-0018):** `answer` with `latest_recorded@1` can return a
+    different population figure for Vienna, but the density stays computed from the
+    stored main value. Options: (a) leave it and flag it in the
+    answer, (b) recompute dependent values live with the chosen
+    alternative (only possible for pure computation derivers),
+    (c) a separate L1 track per rule. Recommendation (a) now, (b) if agents
+    actually need it in M6.
+    → **Decided 2026-12-01:** (a) flag, (b) only on demand
+    from M6.
+23. → (Addendum to #23) **Decided 2026-12-01:** two tolerances (`agreement_tolerance`,
+    `cutoff_tolerance`), loss-free check per contract, measure the effect in M6.
+    New ADR, ADR-0015 amended.

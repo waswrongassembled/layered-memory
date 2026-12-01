@@ -1,47 +1,45 @@
-# ADR-0020: Rollout neuer Ableiter über den Bestand, Schatten davor
+# ADR-0020: Rollout of new derivers over existing data, shadow first
 
-Status: angenommen (01.12.2026, open-questions #22)
+Status: accepted (2026-12-01, open-questions #22)
 
-## Kontext
-Abonnements wirken nur auf neue Ereignisse (Störfall 4): Ein neuer
-Ableiter erreicht nur Entitäten, für die zufällig eine neue Beobachtung
-kommt. Der Jobgrund `rollout` existierte im Schema, wurde aber nicht
-genutzt. Neue Versionen bestehender Ableiter konnten im Schatten laufen
-(ADR-0005), aber nur für neue Ereignisse, und es gab keinen Weg,
-sie freizuschalten.
+## Context
+Subscriptions only act on new events (fault scenario 4): a new deriver
+reaches only entities for which a new observation happens to arrive. The job
+reason `rollout` existed in the schema but was not used. New versions of
+existing derivers could run in shadow (ADR-0005), but only for new events,
+and there was no way to release them.
 
-## Entscheidung
-1. `enqueue_rollout(Ableiter, Scope)` (schema/014) legt je aktueller
-   abonnierter Eingabe (aktuelle Beobachtung bzw. aktive/umstrittene
-   Version) einen Job `rollout` mit Tiefe 1000 an. Laufende Wellen
-   (Tiefe 0–n) gehen vor.
-2. Der Worker behandelt `rollout` wie ein Eingangsereignis, ohne die
-   Gleichwertigkeitsprüfung des Auslösers, und rechnet jedes Ziel je
-   Prozess einmal (Duplikate übersprungen).
-3. Neue Versionen: als `shadow` registrieren → Rollout → `shadow_diff`
-   prüfen → `promote_deriver` (alte Version `retired`) → zweiter Rollout
-   schreibt Versionen. Befehle in `testbed/rollout.py`.
-4. Geschrieben wird auch bei gleichem Wert und gleichen Eingaben, wenn die
-   aktuelle Version von einem anderen Ableiter stammt; sonst nennte die
-   Herkunft den stillgelegten Ableiter.
-5. Versionen stillgelegter Ableiter werden nicht fortgeschrieben
-   (`can_carry_forward` = false), sondern neu gerechnet.
+## Decision
+1. `enqueue_rollout(deriver, scope)` (schema/014) creates one `rollout` job
+   with depth 1000 per current subscribed input (current observation or
+   active/contested version). Running waves (depth 0–n) take precedence.
+2. The worker treats `rollout` like an incoming event, without the
+   equivalence check of the trigger, and computes each target once per
+   process (duplicates skipped).
+3. New versions: register as `shadow` → rollout → check `shadow_diff` →
+   `promote_deriver` (old version `retired`) → second rollout writes
+   versions. Commands in `testbed/rollout.py`.
+4. A version is also written when value and inputs are the same, if the
+   current version comes from a different deriver; otherwise the provenance
+   would name the retired deriver.
+5. Versions of retired derivers are not carried forward
+   (`can_carry_forward` = false) but recomputed.
 
-## Folgen
-+ Neuer Ableiter erreicht den ganzen Bestand (Testbed: Höhenstufe für 45
-  von 45 Städten statt 1).
-+ Versionswechsel ohne Lücke: Abnahme Dichte v2 – 46 `shadow_diff`, danach
-  alle 46 Dichten von v2, spätere Änderungen ohne Fehler.
-− Dedup nur je Prozess: Mehrere Worker oder ein Neustart rechnen Ziele
-  doppelt (Ergebnis gleich, nur Arbeit). Feiner wäre Dedup in der
-  Jobtabelle; erst bei großen Beständen (Domäne 3) nötig.
-− Ein Rollout ist ein großer Job-Schwall. Mit Tiefe 1000 blockiert er
-  keine Wellen, verlängert aber `wave_open` (ADR-0019): Leser lesen
-  währenddessen aus dem letzten Release. Für lange Rollouts eigenes
-  Kriterium nötig (Rollout-Jobs aus `wave_open` ausnehmen?) – offen.
+## Consequences
++ A new deriver reaches the whole existing data (testbed: elevation band for
+  45 of 45 cities instead of 1).
++ Version switch without a gap: acceptance density v2 – 46 `shadow_diff`,
+  then all 46 densities from v2, later changes without errors.
+− Dedup only per process: several workers or a restart compute targets twice
+  (same result, only extra work). Finer would be dedup in the job table;
+  only needed for large data sets (domain 3).
+− A rollout is a large flood of jobs. With depth 1000 it blocks no waves,
+  but extends `wave_open` (ADR-0019): readers read from the last release in
+  the meantime. For long rollouts a separate criterion is needed (exclude
+  rollout jobs from `wave_open`?) – open.
 
-## Verworfen
-- Backfill beim Registrieren automatisch: Ein falscher Ableiter würde
-  ohne Prüfung den Bestand überschreiben.
-- Rollout in einem großen Batch außerhalb der Jobs: umgeht Lease,
-  Absturzsicherheit und Reihenfolge nach Tiefe.
+## Rejected alternatives
+- Backfill automatically on registration: a wrong deriver would overwrite
+  the existing data without a check.
+- Rollout in one large batch outside the jobs: bypasses lease, crash safety
+  and ordering by depth.

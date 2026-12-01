@@ -1,101 +1,99 @@
 # PACMI
 
-„PACMI: Provenance-Aware Cascading Memory Invalidation for Long-Term LLM
-Agents“, arXiv 2610.05732, v1 vom 05.10.2026, cs.LG/cs.IR, CC BY 4.0.
-Keine Begutachtung angegeben.
+"PACMI: Provenance-Aware Cascading Memory Invalidation for Long-Term LLM
+Agents", arXiv 2610.05732, v1 of 2026-10-05, cs.LG/cs.IR, CC BY 4.0. No
+peer review stated.
 
-## Kernmechanismus
+## Core mechanism
 
-- Gedächtniseinträge sind Textdatensätze (Inhalt, Zeitstempel, Quelle,
-  Metadaten). Rohbeobachtung und extrahierte Aussage werden nicht getrennt.
-- Herkunftsgraph mit typisierten Kanten `supports` und `used-by`; neue
-  Evidenz erzeugt nach Klassifikation (duplicate, refine, update, contradict,
-  temporally-compatible, unrelated) eine Kante `updates` oder `contradicts`
-  auf ein direktes Ziel (Abschnitt 3–4).
-- Gültigkeitsverband: active < needs-verification < historical-only <
-  superseded. Nichts wird gelöscht.
-- Weitergabe: Breitensuche über ausgehende Kanten (Algorithmus 1);
-  `supports` → needs-verification, `used-by` → historical-only; bei mehreren
-  Pfaden gewinnt der stärkere Zustand. Keine Ordnung nach Tiefe, kein
-  ausdrücklicher Abbruch bei unverändertem Wert, Zyklen nicht behandelt.
-- Zur Anfragezeit Bonus/Malus je Zustand beim Retrieval (Anhang A) plus
-  Prämissenprüfung durch ein Modell.
-- Kanten werden annotiert, nicht induziert. Die Autoren nennen das
-  Induzieren aus Rohtext „ein ungelöstes Problem für sich“ (Abschnitt 6).
+- Memory entries are text records (content, timestamp, source, metadata).
+  Raw observation and extracted claim are not separated.
+- Provenance graph with typed edges `supports` and `used-by`; new evidence,
+  after classification (duplicate, refine, update, contradict,
+  temporally-compatible, unrelated), creates an edge `updates` or
+  `contradicts` to a direct target (Section 3–4).
+- Validity lattice: active < needs-verification < historical-only <
+  superseded. Nothing is deleted.
+- Propagation: breadth-first search over outgoing edges (Algorithm 1);
+  `supports` → needs-verification, `used-by` → historical-only; with
+  multiple paths the stronger state wins. No ordering by depth, no explicit
+  stop when the value is unchanged, cycles not handled.
+- At query time a bonus/penalty per state in retrieval (Appendix A) plus a
+  premise check by a model.
+- Edges are annotated, not induced. The authors call inducing them from raw
+  text "an unsolved problem in itself" (Section 6).
 
-## Evaluation und Ergebnisse
+## Evaluation and results
 
-- Eigener synthetischer Benchmark: 100 Fälle, 300 Fragen, fünf Domänen,
-  je Fall sechs Einträge, feste Kette M1 →supports M2 →used-by M3
-  (Abschnitt 5.1, Tabelle 4). Ein Lauf, Temperatur 0, Antwort- und
-  Richtermodell aus derselben Modellfamilie.
-- PACMI 0,99 Gesamtgenauigkeit; bester Vergleich (A-MEM-artig) 0,90; der
-  Unterschied liegt vollständig in Fragen mit veralteter Prämisse (Tabelle 1).
-- **Ablation Kaskade:** 3 gegen 11 Fehler bei 300 Fragen, exakter McNemar
-  p = 0,057, nicht signifikant (Abschnitt 5.5, Tabelle 10). Ohne Kaskade
-  fällt aber die zustandsbezogene Metrik AR auf 0,00 und UI auf 1,00:
-  Die Zustände sind falsch, die Antworten trotzdem meist richtig.
-- Erklärung der Autoren: Das neue Beweisstück steht in 98,7 % der Kontexte,
-  das Antwortmodell sieht alte und neue Information und entscheidet selbst.
-  Ob ein Effekt bei größerem Gedächtnis oder tieferen Ketten entsteht, sei
-  „eine offene empirische Frage“.
-- Die Prämissenprüfung trägt den Großteil: ohne sie Fragen mit veralteter
-  Prämisse 3 gegen 50 Fehler, p ≈ 1,8·10⁻¹³.
-- Eigene Anmerkungen (nicht von den Autoren): McNemar behandelt 300 Fragen
-  als unabhängig, obwohl je drei an einem Fall hängen; der Bootstrap ist
-  fallbasiert, die beiden Tests passen nicht zusammen. Ein Lauf, ein Richter.
+- Own synthetic benchmark: 100 cases, 300 questions, five domains, six
+  entries per case, fixed chain M1 →supports M2 →used-by M3
+  (Section 5.1, Table 4). One run, temperature 0, answer and judge model
+  from the same model family.
+- PACMI 0.99 overall accuracy; best comparison (A-MEM-like) 0.90; the
+  difference lies entirely in questions with a stale premise (Table 1).
+- **Cascade ablation:** 3 vs. 11 errors on 300 questions, exact McNemar
+  p = 0.057, not significant (Section 5.5, Table 10). Without the cascade,
+  however, the state-related metric AR falls to 0.00 and UI to 1.00: the
+  states are wrong, the answers are still mostly right.
+- Explanation by the authors: the new piece of evidence is in 98.7 % of the
+  contexts, the answer model sees old and new information and decides for
+  itself. Whether an effect arises with larger memory or deeper chains is
+  "an open empirical question".
+- The premise check carries most of the effect: without it, questions with
+  a stale premise 3 vs. 50 errors, p ≈ 1.8·10⁻¹³.
+- Own remarks (not from the authors): McNemar treats 300 questions as
+  independent, although three each belong to one case; the bootstrap is
+  case-based, the two tests do not fit together. One run, one judge.
 
-## Was wir übernehmen
+## What we adopt
 
-- Gestufte Zustände statt binär `stale`: „muss geprüft werden“ ist etwas
-  anderes als „Grundlage ist weg“. Bei uns Rolle `supports` vs.
-  `derived_from` als Kandidat für unterschiedliche Folgezustände.
-- Die Messgrößen trennen: Zustandskorrektheit (bei PACMI AR/UI) und
-  Antwortkorrektheit getrennt berichten. Das passt zu unserem
-  Verlustfreiheitstest (Zustand) und Phase 7 (Antwort).
-- Die von den Autoren selbst als entscheidend bezeichneten Folgeversuche
-  (größere Speicher, tiefere und verzweigte Ketten, Kantenqualität) sind
-  genau unser Testbed.
+- Graded states instead of binary `stale`: "must be checked" is something
+  different from "the basis is gone". With us, role `supports` vs.
+  `derived_from` as a candidate for different follow-up states.
+- Separate the measures: report state correctness (AR/UI at PACMI) and
+  answer correctness separately. This fits our losslessness test (state)
+  and phase 7 (answer).
+- The follow-up experiments the authors themselves call decisive (larger
+  memories, deeper and branching chains, edge quality) are exactly our
+  testbed.
 
-## Was wir anders machen und warum
+## What we do differently and why
 
-- Kanten entstehen bei uns nicht durch Annotation oder Klassifikation,
-  sondern weil ein Ableiter seine Eingaben deklariert. Damit entfällt das
-  Problem „Kanten induzieren“ für deterministische Ableiter; es bleibt für
-  Agenten (Schwachstelle 6, Read-Sets) und für den Modell-Ableiter in
-  Domäne 2.
-- Weitergabe nach Tiefe mit Neuberechnung statt reiner Zustandsmarkierung.
-  PACMI berechnet nichts neu; bei uns entsteht ein neuer Wert.
-- Grundlage sind Beobachtungen, nicht Textdatensätze.
+- With us edges do not arise from annotation or classification but because
+  a deriver declares its inputs. This removes the problem "inducing edges"
+  for deterministic derivers; it remains for agents (weakness 6, read sets)
+  and for the model deriver in domain 2.
+- Propagation by depth with recomputation instead of mere state marking.
+  PACMI recomputes nothing; with us a new value is created.
+- The basis is observations, not text records.
 
-## Was das für unsere Annahmen bedeutet
+## What this means for our assumptions
 
-Der Nullbefund ist **kein** Gegenargument gegen die Kaskade bei uns, aber
-ein ernstes gegen eine bestimmte Begründung. PACMIs Erklärung zeigt den
-Mechanismus: Die Kaskade bringt für Antworten nichts, solange die
-geänderte Grundlage selbst im Kontext steht und das Modell sie sieht. Das
-ist bei sechs Einträgen je Fall immer so.
+The null finding is **not** a counter-argument against the cascade for us,
+but a serious one against a particular justification. PACMI's explanation
+shows the mechanism: the cascade brings nothing for answers as long as the
+changed basis is itself in the context and the model sees it. With six
+entries per case that is always so.
 
-Unser Argument muss deshalb auf Fälle zielen, in denen die Grundlage
-**nicht** im Kontext steht: abgeleitete Aggregate (Dichte, Rangliste,
-`transitively_affected`), deren Eingaben zu viele oder zu weit unten sind,
-um sie mitzuliefern. Dort ersetzt die Kaskade, was das Antwortmodell nicht
-selbst nachrechnen kann. Die Kaskaden-Ablation (open-questions #13) muss
-das gezielt messen:
+Our argument must therefore target cases in which the basis is **not** in
+the context: derived aggregates (density, ranking, `transitively_affected`)
+whose inputs are too many or too deep down to be delivered along. There the
+cascade replaces what the answer model cannot recompute itself. The cascade
+ablation (open-questions #13) must measure this specifically:
 
-- Arme: aus, nur direkte Abhängige, vollständig (wie im Testbed-Plan).
-- Zusätzliche Achse: Ist die geänderte Beobachtung im Antwortkontext
-  enthalten oder nicht? PACMI hat nur den Fall „enthalten“ gemessen.
-- Zielgröße: Rate veralteter Antworten auf Fragen nach abgeleiteten
-  Werten, getrennt nach Tiefe der Änderung unter der gefragten Aussage.
+- Arms: off, direct dependents only, complete (as in the testbed plan).
+- Additional axis: is the changed observation contained in the answer
+  context or not? PACMI only measured the case "contained".
+- Target metric: rate of stale answers to questions about derived values,
+  split by depth of the change below the claim asked about.
 
-Wenn die Kaskade auch dann nichts bringt, wenn die Grundlage nicht im
-Kontext steht, wackelt das Kernargument tatsächlich. Dann bliebe
-„Nachvollziehbarkeit und korrekter Zustand“ als Nutzen, wie bei PACMI.
+If the cascade brings nothing even when the basis is not in the context, the
+core argument really wobbles. Then "traceability and correct state" would
+remain as the benefit, as with PACMI.
 
-## Code und Daten
+## Code and data
 
-Abstract: „Code and data will be made publicly available.“ Keine URL im
-gelesenen Text. Modelle laufen über gehostete Aliase; Reproduktion laut
-Autoren durch serverseitige Modellwechsel gefährdet. Für uns derzeit nicht
-nutzbar.
+Abstract: "Code and data will be made publicly available." No URL in the
+text read. Models run via hosted aliases; reproduction is endangered by
+server-side model changes according to the authors. Not usable for us at
+the moment.

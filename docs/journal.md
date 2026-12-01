@@ -1,388 +1,388 @@
-# Arbeitsprotokoll
+# Work log
 
-Chronologisch. Je Sitzung: was getan wurde, wie, mit welchen Quellen,
-welche Befunde, was offen ist. Entscheidungen stehen in `docs/adr/`,
-offene Fragen in `docs/open-questions.md`; hier nur der Weg dorthin.
+Chronological. Per session: what was done, how, with which sources, which
+findings, what is open. Decisions are in `docs/adr/`, open questions in
+`docs/open-questions.md`; only the path leading to them is recorded here.
 
-## 01.12.2026 – Übernahme, Aufgaben 1–4
+## 2026-12-01 – Takeover, tasks 1–4
 
-**Ausgangslage.** Repo mit Konzept (README, Architektur, 12 ADRs), Schema
-`001–003`, zwei SQL-Beispielen. `docs/testbed-plan.md` fehlte zunächst;
-Arbeit angehalten und nachgefragt. Auftraggeber hat die Datei nachgereicht,
-unverändert committet (`c6c6bf1`).
+**Starting point.** Repo with concept (README, architecture, 12 ADRs),
+schema `001–003`, two SQL examples. `docs/testbed-plan.md` was initially
+missing; work stopped and asked. The client supplied the file later,
+committed unchanged (`c6c6bf1`).
 
-**Umgebung.** Postgres 16.15 (Homebrew) lag vor, lief aber nicht. Gestartet
-mit `brew services run postgresql@16` (kein Autostart beim Login).
-`./scripts/test.sh lm_test` danach grün.
+**Environment.** Postgres 16.15 (Homebrew) was installed but not running.
+Started with `brew services run postgresql@16` (no autostart at login).
+`./scripts/test.sh lm_test` green afterwards.
 
-**Aufgabe 1 – CLAUDE.md** (`137f749`). Kurzfassung mit Verweisen auf
-`docs/`. Dazu `.gitignore` für `.DS_Store` und `testbed/data/` (laut
-Testbed-Plan nicht zu committen).
+**Task 1 – CLAUDE.md** (`137f749`). Short version with references to
+`docs/`. Plus `.gitignore` for `.DS_Store` and `testbed/data/` (not to be
+committed according to the testbed plan).
 
-**Aufgabe 2 – Konsistenzprüfung** (`94656bc`, `docs/review-2026-12-01.md`).
-Vorgehen: alle Dokumente, Schema und Beispiele vollständig gelesen und
-gegeneinander abgeglichen; Verdachtsfälle im Schema am Code begründet, einen
-an der Datenbank nachgewiesen. Ergebnis: 9 Befunde Schwere A, 11 Schwere B,
-14 Schwere C. Wichtigste:
+**Task 2 – consistency check** (`94656bc`, `docs/review-2026-12-01.md`).
+Approach: read all documents, schema and examples in full and compared
+them against each other; suspected cases in the schema justified from the
+code, one demonstrated on the database. Result: 9 findings of severity A,
+11 of severity B, 14 of severity C. Most important:
 
-- A1 nachgewiesen: Die Rolle `lm_reader` kann mit Scope „Projekt B“ über
-  `invalidate_dependents` (security definer, für alle Funktionen
-  freigegeben) Versionen in Projekt A auf `stale` setzen und Jobs anlegen.
-  Test: `set role lm_reader; set app.scope = <Projekt B>; select
-  invalidate_dependents(p_observation_id => <öffentliche Beobachtung>)` →
-  4 betroffene Versionen, 2 davon in Projekt A. Die Test-DB `lm_test` ist
-  danach verändert; `scripts/test.sh` baut sie neu.
-- A2: Testbed-Plan schreibt Wikidata-Benutzernamen in `lineage_key` im
-  `public`-Scope (Datenschutz).
-- A4/A5: keine Abbruchregel bei unverändertem Wert; Jobtiefe = kürzester
-  statt längster Pfad. Beides verfälscht Kaskaden- und Rautenmessung.
-- A7: Korrekturen ohne `kind = retraction` zählen weiter als Evidenz, die
-  Herkunftsprüfung in Phase 5 wäre trivial grün.
-- A8: Schattenmodus überschreibt aktive Aussagen.
-Nichts davon ist umgesetzt; Entscheidung beim Auftraggeber.
+- A1 demonstrated: the role `lm_reader` with scope "project B" can use
+  `invalidate_dependents` (security definer, granted for all functions) to
+  set versions in project A to `stale` and create jobs. Test: `set role
+  lm_reader; set app.scope = <project B>; select
+  invalidate_dependents(p_observation_id => <public observation>)` → 4
+  affected versions, 2 of them in project A. The test DB `lm_test` is
+  modified afterwards; `scripts/test.sh` rebuilds it.
+- A2: the testbed plan writes Wikidata user names into `lineage_key` in
+  the `public` scope (privacy).
+- A4/A5: no stop rule on unchanged value; job depth = shortest instead of
+  longest path. Both distort the cascade and diamond measurements.
+- A7: corrections without `kind = retraction` still count as evidence; the
+  provenance check in phase 5 would be trivially green.
+- A8: shadow mode overwrites active claims.
+None of this is implemented; decision lies with the client.
 
-**Aufgabe 3 – Forschungsstand** (`docs/research/`). Vorgehen: vier
-Leser parallel auf arXiv-Abstract + HTML-Fassung, Auftrag: nur belegte
-Angaben mit Abschnitt/Tabelle, Unbelegtes als „nicht gefunden“. Code-
-und Datenlinks aus den Papern aufgerufen. Grenzen: Die HTML-Fassungen waren
-teils abgeschnitten; Angaben aus Anhängen und späten Abschnitten stammen
-aus einer Zusammenfassung und sind in den Dateien so markiert. PDFs nicht
-gelesen.
+**Task 3 – state of research** (`docs/research/`). Approach: four readers
+in parallel on arXiv abstract + HTML version, instruction: only
+substantiated statements with section/table, anything unsubstantiated as
+"not found". Code and data links from the papers were followed. Limits:
+the HTML versions were partly truncated; statements from appendices and
+late sections come from a summary and are marked as such in the files.
+PDFs not read.
 
-Geprüft: Alle vier arXiv-IDs existieren und passen zur Beschreibung in
-`prior-art.md`. Befunde:
+Checked: all four arXiv IDs exist and match the description in
+`prior-art.md`. Findings:
 
-- PACMI: Kaskaden-Ablation 3 vs. 11 Fehler, p = 0,057, bei 6 Einträgen je
-  Fall; neue Evidenz in 98,7 % der Kontexte. Kein Code veröffentlicht.
-- MemTX: keine Read-Sets (anders als in `prior-art.md` unter
-  „Schwachstelle 6“ angedeutet); Evidenzprüfung nur über Schwellwerte.
-  Ablation kaskadierender Rollback rund −11 Punkte (nur Zusammenfassung).
-  Code öffentlich, ohne Lizenz.
-- StateFuse: Konflikte bei Projektion, Resolver enthalten sich; kein
-  Genauigkeitsgewinn gegenüber Mehrwert-Register (eigene Aussage der
-  Autoren). Code öffentlich, ohne Lizenz.
-- MemDerive: synthetisch, Eingabe natürlichsprachlich, Datalog-Referenz,
-  festes externes Antwortmodell; Refresh bei impliziten Änderungen 41,1 %.
-  Daten nur auf anonymem Host, Inhalt nicht lesbar.
+- PACMI: cascade ablation 3 vs. 11 errors, p = 0.057, with 6 entries per
+  case; new evidence in 98.7% of contexts. No code published.
+- MemTX: no read sets (contrary to what `prior-art.md` suggests under
+  "weakness 6"); evidence check only via thresholds. Ablation of cascading
+  rollback about −11 points (summary only). Code public, no licence.
+- StateFuse: conflicts at projection, resolvers abstain; no accuracy gain
+  over a multi-value register (authors' own statement). Code public, no
+  licence.
+- MemDerive: synthetic, natural-language input, Datalog reference, fixed
+  external answering model; refresh on implicit changes 41.1%. Data only
+  on an anonymous host, content not readable.
 
-Folge für unsere Annahmen: Die Kaskade muss dort gemessen werden, wo die
-geänderte Grundlage nicht im Antwortkontext steht. Eingetragen in
-`open-questions.md` #13 und #14; `prior-art.md` aktualisiert.
+Consequence for our assumptions: the cascade has to be measured where the
+changed basis is not in the answer context. Entered in
+`open-questions.md` #13 and #14; `prior-art.md` updated.
 
-**Aufgabe 4 – Roadmap** (`docs/roadmap.md`). M0 Kernkorrekturen aus dem Review vor das Testbed gestellt, weil A4, A5, A7 und A8 die Messungen verfälschen würden. MCP minimal mit Read-Sets (M4) vor die Störfälle gezogen, weil Schwachstelle 6 ohne Server nicht testbar ist. Fünf Entscheidungspunkte E1–E5; E2 (Kaskaden-Ablation) entscheidet über den weiteren Weg.
+**Task 4 – roadmap** (`docs/roadmap.md`). M0 core fixes from the review
+placed before the testbed, because A4, A5, A7 and A8 would distort the
+measurements. Minimal MCP with read sets (M4) pulled ahead of the fault
+scenarios, because weakness 6 cannot be tested without a server. Five
+decision points E1–E5; E2 (cascade ablation) decides the further path.
 
-**Offen für den Auftraggeber**: siehe Bericht am Ende der Sitzung und
-`docs/roadmap.md`, Abschnitt „Entscheidungen“.
+**Open for the client**: see the report at the end of the session and
+`docs/roadmap.md`, section "Decisions".
 
-## 01.12.2026 – Entscheidungen des Auftraggebers, A1 behoben
+## 2026-12-01 – Client decisions, A1 fixed
 
-**Entschieden:** (1) Datenschutz Wikidata wie empfohlen → ADR-0013.
-(2) M0 vor Testbed-Phase 2, Scope-Lücke sofort schließen. (4) ADRs 0001,
-0002, 0003, 0006, 0008, 0011 angenommen. (5) `scripts/test.sh` bleibt
-Kerntest, `make test` ab M2.
+**Decided:** (1) Privacy Wikidata as recommended → ADR-0013. (2) M0 before
+testbed phase 2, close the scope gap immediately. (4) ADRs 0001, 0002,
+0003, 0006, 0008, 0011 accepted. (5) `scripts/test.sh` stays the core
+test, `make test` from M2.
 
-**A1 behoben.** `schema/004_function_privileges.sql`: Ausführungsrecht
-auf alle Funktionen für `PUBLIC` und `lm_reader` entzogen, auch für
-künftige Funktionen; `lm_reader` bekommt nur lesende Funktionen zurück;
-`invalidate_dependents` mit festem `search_path`. Ursache war neben dem
-`grant` in `003` das Standardrecht von `PUBLIC` auf Funktionen.
-Regressionstest `examples/03_function_privileges.sql`: ohne `004` rot
-(„lm_reader durfte ausführen: select invalidate_dependents…“), mit `004`
-grün. Der Trigger-Pfad (Rückzug → Welle) läuft weiter. Offen: Eine
-eigene Worker-Rolle mit Schreibrechten gibt es noch nicht; bis M2 schreibt
-der DB-Eigentümer.
+**A1 fixed.** `schema/004_function_privileges.sql`: execute right on all
+functions revoked from `PUBLIC` and `lm_reader`, also for future
+functions; `lm_reader` gets back only reading functions;
+`invalidate_dependents` with a fixed `search_path`. Besides the `grant` in
+`003`, the cause was the default right of `PUBLIC` on functions.
+Regression test `examples/03_function_privileges.sql`: red without `004`
+("lm_reader was allowed to execute: select invalidate_dependents…"), green
+with `004`. The trigger path (retraction → wave) keeps working. Open:
+there is no dedicated worker role with write rights yet; until M2 the DB
+owner writes.
 
-**Offen (3): Empfehlung zu A4 „Abbruch bei unverändertem Wert“.**
-Vorbild: „early cutoff“ in inkrementellen Build-Systemen. Vorschlag:
-- Markierung bleibt wie in ADR-0003 sofort transitiv `stale` (Leser sehen
-  nichts Veraltetes als aktuell).
-- Ergibt die Neuberechnung einer Aussage denselben Wert und Status, wird
-  trotzdem eine neue Version mit den neuen Kanten geschrieben (Herkunft
-  bleibt ehrlich).
-- Ein Abhängiger, dessen geänderte Eingaben alle „gleichwertig ersetzt“
-  sind, wird nicht neu berechnet, sondern bekommt eine neue Version mit
-  gleichem Wert und umgehängten Kanten, ohne Aufruf des Ableiters. Damit
-  bricht die Welle dort ab, und `provenance()` zeigt auf die aktuellen
-  Wurzeln.
-- Nur zulässig für Ableiter, die ausschließlich Werte ihrer Eingaben lesen.
-  Ableiter, die Herkunftslinien lesen (`current_value` mit `contested`,
-  `supported_finding`), deklarieren das und werden immer neu berechnet.
-- „Gleich“ zunächst exakter JSON-Vergleich, später Wertvertrag je Begriff
-  (Schwachstelle 5).
-- Abschaltbar, damit die Kaskaden-Ablation (M6) mit und ohne messen kann.
-Verworfen: alte Version weiterverwenden (Herkunft zeigt dann auf
-zurückgezogene Wurzeln); Abhängige gar nicht markieren (widerspricht
-ADR-0003).
+**Open (3): recommendation on A4 "stop on unchanged value".** Model:
+"early cutoff" in incremental build systems. Proposal:
+- Marking stays as in ADR-0003: immediately and transitively `stale`
+  (readers never see anything stale as current).
+- If recomputing a claim yields the same value and status, a new version
+  with the new edges is still written (provenance stays honest).
+- A dependent whose changed inputs are all "replaced equivalently" is not
+  recomputed but gets a new version with the same value and re-attached
+  edges, without calling the deriver. The wave stops there, and
+  `provenance()` points to the current roots.
+- Only permitted for derivers that read nothing but the values of their
+  inputs. Derivers that read lineages (`current_value` with `contested`,
+  `supported_finding`) declare this and are always recomputed.
+- "Same" is initially an exact JSON comparison, later a value contract per
+  term (weakness 5).
+- Can be switched off, so the cascade ablation (M6) can measure with and
+  without.
+Rejected: keep using the old version (provenance then points to retracted
+roots); do not mark dependents at all (contradicts ADR-0003).
 
-**Offen (6): Wo Kosten entstehen.** Nur bei Modellaufrufen; Datenquellen
-und Postgres kosten außer Rechenzeit und Platte nichts (OpenAlex- und
-OSV-Bedingungen noch nicht geprüft):
-- M6 Kaskaden-Ablation: festes Antwortmodell über alle Arme und Fragen.
-- M8 Wissenschaft: Extraktion je Paper (zwei Extraktoren laut
-  Schwachstelle 2), Relevanzprüfung je Beleg (Schwachstelle 1).
-- M9 MemDerive: festes externes Antwortmodell des Benchmarks (GPT-5.6
-  Sol); laut Paper zweistellige Dollarbeträge je Lauf und System (nur
-  Zusammenfassung gelesen).
-Beträge erst nach Festlegung von Fragenzahl bzw. Themenausschnitt
-schätzbar; keine Preise aus dem Gedächtnis.
+**Open (6): where costs arise.** Only with model calls; data sources and
+Postgres cost nothing besides compute time and disk (OpenAlex and OSV
+terms not yet checked):
+- M6 cascade ablation: fixed answering model across all arms and
+  questions.
+- M8 science: extraction per paper (two extractors per weakness 2),
+  relevance check per piece of evidence (weakness 1).
+- M9 MemDerive: the benchmark's fixed external answering model (GPT-5.6
+  Sol); according to the paper two-digit dollar amounts per run and system
+  (summary only read).
+Amounts can only be estimated once the number of questions or the topic
+subset is fixed; no prices from memory.
 
-## 01.12.2026 – ADR-0014, M0, Testbed Phase 1
+## 2026-12-01 – ADR-0014, M0, testbed phase 1
 
-**Freigabe:** ADR-0014 nach Empfehlung, danach M0 und Phase 1.
+**Approval:** ADR-0014 as recommended, then M0 and phase 1.
 
-**Sicherheitshinweis zu `004`** (automatische Prüfung): `alter default
-privileges in schema public revoke … from public` ist wirkungslos, weil
-schema-bezogene Standardrechte das globale Recht von PUBLIC nicht
-entziehen können. Bestätigt: `examples/99_privilege_allowlist.sql` ist
-ohne die Korrektur rot. Behoben mit `schema/005_default_privileges.sql`
-(globaler Eintrag für die Migrationsrolle). Die Allowlist-Prüfung läuft
-als letztes Beispiel und schlägt an, sobald `lm_reader` eine nicht
-freigegebene Funktion ausführen darf.
+**Security note on `004`** (automatic check): `alter default privileges in
+schema public revoke … from public` is ineffective, because schema-level
+default privileges cannot revoke PUBLIC's global right. Confirmed:
+`examples/99_privilege_allowlist.sql` is red without the fix. Fixed with
+`schema/005_default_privileges.sql` (global entry for the migration role).
+The allowlist check runs as the last example and fails as soon as
+`lm_reader` may execute a function that is not allowed.
 
-**M0** (`5bb0cd4`): `006` (A5 Tiefe, A7 `observation_is_current`, A10),
-`007` (Jobs mit Lease, Bereitschaft, verlorenes Update aus C10), `008`
-(ADR-0014, Schattenpfad A8, `retract_claim` A9). Neuer Befund A10 beim
-Arbeiten an A7: `claim_evidence` lief als View mit Eigentümerrechten,
-`lm_reader` aus Projekt B sah 8 statt 6 Versionen. Regressionstests in
-`examples/04_core_fixes.sql`. Ein Testfehler war ein Artefakt: `now()` ist
-in einer Transaktion konstant, eine Lease von 0 s läuft im selben
-`DO`-Block nie ab; Test nutzt jetzt eine negative Lease. Gegenprobe „rot
-ohne Korrektur“ nur für A1, A10 (an der DB) und die Allowlist gemacht;
-für A4/A5/A7/A8/A9 prüfen die Tests neue Funktionen, die es vorher nicht
-gab.
-Offen aus M0: A3 (Löschung abgeleiteter Inhalte) braucht ein ADR und eine
-Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
+**M0** (`5bb0cd4`): `006` (A5 depth, A7 `observation_is_current`, A10),
+`007` (jobs with lease, readiness, lost update from C10), `008`
+(ADR-0014, shadow path A8, `retract_claim` A9). New finding A10 while
+working on A7: `claim_evidence` ran as a view with owner rights,
+`lm_reader` from project B saw 8 instead of 6 versions. Regression tests
+in `examples/04_core_fixes.sql`. One test failure was an artefact: `now()`
+is constant within a transaction, so a lease of 0 s never expires within
+the same `DO` block; the test now uses a negative lease. Cross-check "red
+without the fix" only done for A1, A10 (on the DB) and the allowlist; for
+A4/A5/A7/A8/A9 the tests exercise new functions that did not exist before.
+Open from M0: A3 (erasure of derived content) needs an ADR and a decision;
+A6 (status history) is not part of M0.
 
 **Phase 1:**
-- Umgebung: Python 3.12 fehlt, 3.15 verwendet; venv unter
-  `~/.venvs/layered-memory`; Daten unter `~/layered-memory-data`, weil das
-  Repo in iCloud Drive liegt.
-- API-Grenzen vorab geprüft (`action=paraminfo`): `rvlimit` bis 500,
-  mit Inhalt 50 je Anfrage.
-- Entitäten: erste Regel lieferte 50 Paare, darunter das historische
-  Königreich Großbritannien (Q161885) mit London. Regel um P576 ergänzt,
-  neu eingefroren: 49 Staaten, 49 Hauptstädte.
-- Survey ohne Inhalt (172 Anfragen): 50.209 Revisionen im Fenster
-  01.12.2016–01.12.2026, 13,17 GB Rohinhalt. Größte Items: Q1085
-  (0,97 GB), Q649 (0,88 GB), Q90 (0,79 GB). Laufzeit 50 min statt etwa
-  3 min wegen lokalem Netzausfall (DNS-Fehler um 07:37); Wiederholung
-  hat gegriffen.
-- Probelauf mit Inhalt (Q1844, Q1848): 762 Revisionen, 18 Anfragen,
-  47 s, 104 KB Cache, 44 Änderungen im Strom. Daraufhin Volllauf
-  gestartet (mit `caffeinate`).
-- Volllauf beendet (bis 09:48, 97,7 min, Exit 0): 49 Hauptstädte, 1.171
-  Netzanfragen, 50.209 Revisionen im Fenster, davon 3 nicht lesbar
-  (versteckt). Strom: 7.292 Zeilen (733 Ausgangszustand; added 2.826,
-  changed 3.643, removed 823). Nach Eigenschaft: P1082 4.962, P17 961,
-  P6 914, P2046 304, P2044 151. Platte: Cache 203 MB, Strom 7,6 MB (statt
-  13,17 GB Rohinhalt). sha256 des Stroms im Manifest. Strom enthält keine
-  Benutzer- oder Kommentarfelder (grep geprüft).
-- Auffällig: P1082 macht 68 % des Stroms aus; P6 (Regierungschef) ist
-  personenbezogen, aber öffentliches Amt und Wikidata-Item – für ADR-0013
-  relevant nur, falls Linien daraus abgeleitet würden.
+- Environment: Python 3.12 missing, 3.15 used; venv under
+  `~/.venvs/layered-memory`; data under `~/layered-memory-data`, because
+  the repo lives in iCloud Drive.
+- API limits checked beforehand (`action=paraminfo`): `rvlimit` up to 500,
+  with content 50 per request.
+- Entities: the first rule returned 50 pairs, including the historical
+  Kingdom of Great Britain (Q161885) with London. Rule extended with
+  P576, frozen again: 49 states, 49 capitals.
+- Survey without content (172 requests): 50,209 revisions in the window
+  2016-12-01 to 2026-12-01, 13.17 GB raw content. Largest items: Q1085
+  (0.97 GB), Q649 (0.88 GB), Q90 (0.79 GB). Runtime 50 min instead of about
+  3 min due to a local network outage (DNS error at 07:37); the retry
+  worked.
+- Trial run with content (Q1844, Q1848): 762 revisions, 18 requests, 47 s,
+  104 KB cache, 44 changes in the stream. Full run started afterwards
+  (with `caffeinate`).
+- Full run finished (until 09:48, 97.7 min, exit 0): 49 capitals, 1,171
+  network requests, 50,209 revisions in the window, 3 of them unreadable
+  (hidden). Stream: 7,292 rows (733 initial state; added 2,826, changed
+  3,643, removed 823). By property: P1082 4,962, P17 961, P6 914, P2046
+  304, P2044 151. Disk: cache 203 MB, stream 7.6 MB (instead of 13.17 GB
+  raw content). sha256 of the stream in the manifest. The stream contains
+  no user or comment fields (checked with grep).
+- Notable: P1082 makes up 68% of the stream; P6 (head of government) is
+  personal data, but a public office and a Wikidata item – relevant for
+  ADR-0013 only if lineages were derived from it.
 
-## 01.12.2026 – Testbed Phase 2 (L0)
+## 2026-12-01 – Testbed phase 2 (L0)
 
-- `testbed/load_l0.py`: Strom → `observations`, IDs per uuid5 aus
-  Statement, Revision und Änderungsart, damit Läufe und `lm_ref`
-  dieselben IDs haben. `testbed/ontology.sql` mit sechs Begriffen unter
-  `place`. `Makefile` mit `test` und `testbed-l0`.
-- Lauf: 7.292 Beobachtungen in 4 s (6.469 `source`, 823 `retraction`),
-  2.003 aktuelle `source`-Beobachtungen, 385 Herkunftslinien, DB 18,6 MB.
-  Zweiter Lauf fügt nichts ein (idempotent). Noch keine Jobs, weil noch
-  keine Ableiter abonniert sind.
-- Befund: 47 % ohne Referenz → eine Linie `wikidata:unreferenced`.
-  Häufigste Linien: statistiques.public.lu, grao.bg, zwei Wikidata-Items
-  als „stated in“. Details und Annahmen: open-questions #17.
+- `testbed/load_l0.py`: stream → `observations`, IDs via uuid5 from
+  statement, revision and kind of change, so that runs and `lm_ref` have
+  the same IDs. `testbed/ontology.sql` with six terms under `place`.
+  `Makefile` with `test` and `testbed-l0`.
+- Run: 7,292 observations in 4 s (6,469 `source`, 823 `retraction`),
+  2,003 current `source` observations, 385 lineages, DB 18.6 MB. A second
+  run inserts nothing (idempotent). No jobs yet, because no derivers are
+  subscribed yet.
+- Finding: 47% without reference → one lineage `wikidata:unreferenced`.
+  Most frequent lineages: statistiques.public.lu, grao.bg, two Wikidata
+  items as "stated in". Details and assumptions: open-questions #17.
 
-## 01.12.2026 – Ansicht (Stufe 1)
+## 2026-12-01 – View (stage 1)
 
-- Wunsch: das Ganze bildlich ansehen können. Entscheidung: lokale,
-  eigenständige HTML-Datei aus der Testbed-DB (`testbed/viz.py` +
-  `viz_template.html`, `make viz`), ohne Server und ohne externe
-  Bibliotheken; Daten bleiben unter `$LM_DATA_DIR/viz/`. Ortsnamen in
-  `testbed/labels.json` (eine API-Anfrage, `wbgetentities`, nur Labels
-  de/en).
-- Stufe 1 zeigt L0: Kennzahlen, Beobachtungen je Monat nach Eigenschaft,
-  Stadt × Jahr (Klick öffnet Stadt), Herkunftsstränge je Statement mit
-  Überholungskette, Rückzügen, Stichtag und Linie.
-- Erste Einsichten aus der Ansicht: Spitzen Anfang 2018 und Ende 2025
-  sind Massenbearbeitungen (Wien: alle historischen Einwohnerzahlen 2018
-  in einem Schritt geändert); Luxemburg hat mit 766 die meisten
-  Beobachtungen. Solche Wellen sind der natürliche Stresstest für die
-  Kaskade.
-- Geplant: Stufe 2 (nach Phase 3) Schichtgraph L0 → L1 → L2 für eine
-  Aussage mit `provenance()`; Stufe 3 (nach Phase 5) Wellen je
-  Abspielschritt (welche Aussagen `stale`, Jobs, Ableiter-Aufrufe vs.
-  Fortschreibungen nach ADR-0014).
+- Wish: be able to look at the whole thing visually. Decision: a local,
+  self-contained HTML file from the testbed DB (`testbed/viz.py` +
+  `viz_template.html`, `make viz`), without server and without external
+  libraries; data stays under `$LM_DATA_DIR/viz/`. Place names in
+  `testbed/labels.json` (one API request, `wbgetentities`, labels de/en
+  only).
+- Stage 1 shows L0: key figures, observations per month by property, city
+  × year (click opens the city), provenance strands per statement with
+  supersession chain, retractions, point in time and lineage.
+- First insights from the view: peaks in early 2018 and late 2025 are mass
+  edits (Vienna: all historical population figures changed in one step in
+  2018); Luxembourg has the most observations with 766. Such waves are
+  the natural stress test for the cascade.
+- Planned: stage 2 (after phase 3) layer graph L0 → L1 → L2 for one claim
+  with `provenance()`; stage 3 (after phase 5) waves per replay step
+  (which claims `stale`, jobs, deriver calls vs. carry-forwards per
+  ADR-0014).
 
-## 01.12.2026 – Testbed Phase 3 (Ableiter)
+## 2026-12-01 – Testbed phase 3 (derivers)
 
-- `testbed/derivers.py`: fünf Ableiter (current_value, population_series,
-  population_density, growth_rate, ranking_by_population), je
-  `targets`/`gather`/`compute`; `compute` rein und ohne DB getestet
-  (`test_derivers.py`, 17 Tests). Registrierung idempotent aus Python
-  (`register`), Abonnements ohne Unterbegriffe. Neue Begriffe und Index
+- `testbed/derivers.py`: five derivers (current_value, population_series,
+  population_density, growth_rate, ranking_by_population), each with
+  `targets`/`gather`/`compute`; `compute` pure and tested without DB
+  (`test_derivers.py`, 17 tests). Idempotent registration from Python
+  (`register`), subscriptions without subterms. New terms and index
   `observations_term_entity` in `testbed/ontology.sql`.
-- Probelauf current_value über alle 1.346 Ziele (ohne Schreiben):
-  zunächst Bern 2024 = 4.419 Einwohner, weil Stadtteil-Werte (P518) als
-  Gesamtzahl galten. Regel ergänzt (P518/P1539/P1540 ausschließen). Danach
-  1.312 Aussagen, 34 ohne gültigen Wert, 12 `contested`. Regeln:
+- Trial run of current_value over all 1,346 targets (without writing):
+  initially Bern 2024 = 4,419 inhabitants, because district values (P518)
+  counted as the total. Rule added (exclude P518/P1539/P1540). Afterwards
+  1,312 claims, 34 without a valid value, 12 `contested`. Rules:
   open-questions #18.
-- Einheiten-QIDs per `wbgetentities` geprüft statt aus dem Gedächtnis;
-  dabei zwei Eingabefehler in Wikidata gefunden („2021“, „Metra“ als
-  Einheit).
+- Unit QIDs checked via `wbgetentities` instead of from memory; two input
+  errors found in Wikidata along the way ("2021", "Metra" as unit).
 
-## 01.12.2026 – Testbed Phase 4 (Worker)
+## 2026-12-01 – Testbed phase 4 (worker)
 
-- `testbed/worker.py`: `route_outbox` → `claim_jobs` (Limit 1) → Ableiter
-  → `record_claim_version`/`retract_claim`/`carry_forward_claim_version`
-  → `complete_job`, je Job eine Transaktion; Fehler über `fail_job`
-  (Versuch wird nach Rollback neu gezählt). `--until-idle` für Abspielen,
-  sonst `LISTEN outbox` + Polling alle 5 s.
-- Ausgangszustand + Dez. 2016 (837 Beobachtungen): 1.825 Jobs, 576
-  Aussagen, 4,8 s, nichts `stale`, keine offenen oder fehlgeschlagenen
-  Jobs.
-- Gesamter Strom danach in einem Stück (6.455 Beobachtungen): 10.524
-  Jobs in 126 s; Endstand 1.522 Aussagen (1.156 Einwohnerzahlen, je 49
-  Zeitreihen/Dichten/Staaten/Regierungschefs, 47 Wachstumsraten, 17
-  Ranglisten), 12 `contested`, 51 zurückgezogen, 0 ohne L0-Wurzel.
-- Absturztest (M2-Abnahme): Abbruch nach 700 Jobs bzw. im 900. Job vor
-  dem Commit → Neustart → gleicher Endstand (md5 über alle aktuellen
-  Aussagen). `make testbed-crash`.
-- Befunde (Early Cutoff greift beim Laden in einem Stück nicht;
-  `claim_jobs` skaliert mit der Warteschlange): open-questions #19.
+- `testbed/worker.py`: `route_outbox` → `claim_jobs` (limit 1) → deriver →
+  `record_claim_version`/`retract_claim`/`carry_forward_claim_version` →
+  `complete_job`, one transaction per job; errors via `fail_job` (the
+  attempt is counted again after rollback). `--until-idle` for replay,
+  otherwise `LISTEN outbox` + polling every 5 s.
+- Initial state + Dec 2016 (837 observations): 1,825 jobs, 576 claims,
+  4.8 s, nothing `stale`, no open or failed jobs.
+- Whole stream afterwards in one go (6,455 observations): 10,524 jobs in
+  126 s; end state 1,522 claims (1,156 population figures, 49 each of
+  series/densities/states/heads of government, 47 growth rates, 17
+  rankings), 12 `contested`, 51 retracted, 0 without an L0 root.
+- Crash test (M2 acceptance): abort after 700 jobs and in the 900th job
+  before the commit → restart → same end state (md5 over all current
+  claims). `make testbed-crash`.
+- Findings (early cutoff does not take effect when loading in one go;
+  `claim_jobs` scales with the queue): open-questions #19.
 
-## 01.12.2026 – Ansicht Stufe 2 (Herkunftsbaum)
+## 2026-12-01 – View stage 2 (provenance tree)
 
-- `viz.py` exportiert zusätzlich aktuelle Aussagen und ihre Kanten
-  (1.471 Aussagen, 2.945 Kanten). Neuer Abschnitt „Herkunftsbaum“: eine
-  Aussage rechts, Schichten nach links bis L0, Kanten nach Rolle
-  eingefärbt, Klick macht eine Aussage zur Wurzel.
-- Beispiel Wien: Dichte 4.890 /km² beruht auf 2 Beobachtungen einer Linie
-  (statistik.at); Wachstum 1,23 %/Jahr auf 30 Aussagen und 29
-  Beobachtungen aus 3 Linien, die meisten aus einer Massenbearbeitung
-  (Rev. 681482569, 19.05.2018) ohne Referenz.
-- Befund: doppelte Jahre in Zeitreihen (26 Paare), open-questions #20.
+- `viz.py` additionally exports current claims and their edges (1,471
+  claims, 2,945 edges). New section "Provenance tree": one claim on the
+  right, layers to the left down to L0, edges coloured by role, a click
+  makes a claim the root.
+- Example Vienna: density 4,890 /km² rests on 2 observations of one
+  lineage (statistik.at); growth 1.23 %/year on 30 claims and 29
+  observations from 3 lineages, most of them from a mass edit (rev.
+  681482569, 2018-05-19) without reference.
+- Finding: duplicate years in time series (26 pairs), open-questions #20.
 
-## 01.12.2026 – Testbed Phase 5 (Abspielen und Prüfen)
+## 2026-12-01 – Testbed phase 5 (replay and checks)
 
-- `testbed/replay.py`: Strom monatsweise (120 Schritte, erster Schritt =
-  Ausgangszustand + Dez. 2016), je Schritt Laden, Worker bis Leerlauf,
-  vier Prüfungen, Zeile in `testbed/results/run-<datum>.csv`.
-- Abweichung vom Plan: Verlustfreiheit nicht gegen eine zweite DB
-  `lm_ref`, sondern gegen eine vollständige Neuberechnung im Speicher
-  (`testbed/reference.py`) mit denselben reinen compute-Funktionen, ohne
-  Jobs/Kaskade. Prüft genau das Inkrementelle (Routing, Invalidierung,
-  Fortschreibung, Worker) und dauert 0,2 s statt ~1 min je Schritt.
-- Abweichung vom Plan: Gegenprobe offline gegen die gecachten
-  Wikidata-Revisionen am Schrittende (20 je Schritt, 2.400 gesamt) statt
-  2.400 API-Anfragen. Prüft Diff → L0 → aktueller Wert gegen den
-  Wikidata-Stand (= Extraktionsprobe Review B7).
-- Lauf 1 (Stichtage wie in Wikidata): alle 120 Schritte verlustfrei, mit
-  L0-Wurzel, Probe 2.400/2.400. 19.397 Jobs, 15.078 Ableiter-Aufrufe,
-  548 Fortschreibungen ohne Aufruf (ADR-0014 greift bei Monatsschritten,
-  anders als beim Laden in einem Stück), 0 Fehler. Median 134 ms/Monat,
-  p95 1,0 s, max 7,9 s (Juni 2018, Wiener Massenbearbeitung, 2.014 Jobs).
-- Gemeinsame Durchsicht von open-questions mit dem Nutzer (Multiple
-  Choice mit Empfehlungen): alle Empfehlungen angenommen, bei #14 alle
-  vier Übernahmen. Entscheidungen direkt in open-questions vermerkt.
-- #20 umgesetzt (Stichtag → Jahr in `derivers.claim_conditions`). Lauf 2:
-  weiterhin alles grün, 1.445 Aussagen, 28 `contested` (vorher 12),
-  552 Fortschreibungen, Median 145 ms, max 7,8 s.
+- `testbed/replay.py`: stream month by month (120 steps, first step =
+  initial state + Dec 2016), per step load, worker until idle, four
+  checks, a row in `testbed/results/run-<date>.csv`.
+- Deviation from the plan: loss-free check not against a second DB
+  `lm_ref`, but against a complete recomputation in memory
+  (`testbed/reference.py`) with the same pure compute functions, without
+  jobs/cascade. It checks exactly the incremental part (routing,
+  invalidation, carry-forward, worker) and takes 0.2 s instead of ~1 min
+  per step.
+- Deviation from the plan: cross-check offline against the cached Wikidata
+  revisions at the end of the step (20 per step, 2,400 in total) instead
+  of 2,400 API requests. Checks diff → L0 → current value against the
+  Wikidata state (= extraction check, review B7).
+- Run 1 (points in time as in Wikidata): all 120 steps loss-free, with L0
+  root, check 2,400/2,400. 19,397 jobs, 15,078 deriver calls, 548
+  carry-forwards without a call (ADR-0014 takes effect with monthly
+  steps, unlike when loading in one go), 0 errors. Median 134 ms/month,
+  p95 1.0 s, max 7.9 s (June 2018, Vienna mass edit, 2,014 jobs).
+- Joint review of open-questions with the user (multiple choice with
+  recommendations): all recommendations accepted, for #14 all four
+  adoptions. Decisions noted directly in open-questions.
+- #20 implemented (point in time → year in `derivers.claim_conditions`).
+  Run 2: still all green, 1,445 claims, 28 `contested` (previously 12),
+  552 carry-forwards, median 145 ms, max 7.8 s.
 
-## 01.12.2026 – E1: claim_jobs, Engpassbericht
+## 2026-12-01 – E1: claim_jobs, bottleneck report
 
-- `schema/009_claim_jobs_scaling.sql`: Kandidaten in Reihenfolge (Tiefe,
-  ID), `job_ready` nur bis zum Limit. Lauf `run-2026-12-01-e1`: Max 7,8 s
-  → 2,2 s, erster Schritt 4,3 s → 1,2 s, Median 127 ms, gleiches
-  Ergebnis, alle Prüfungen grün. Grenze 5 s je Monat eingehalten (E1).
-- `testbed/results/bottlenecks.md`: Postgres trägt Domäne 1; kein Grund
-  für Graphdatenbank/Queue. Early Cutoff greift nur in Schritten (552
-  Fortschreibungen monatsweise, 0 in einem Stück). Messlücken: Mehrfach-
-  berechnung je Schritt, Lesen während Welle (M4), synthetische
-  Vervielfachung (#6).
-- Panne beim Messen: `EXPLAIN ANALYZE select invalidate_dependents(…)`
-  führt die Funktion aus und hat in `lm_testbed` Aussagen auf `stale`
-  gesetzt. Nur Testdaten; Worker bis Leerlauf, danach verlustfrei.
-  Lehre: schreibende Funktionen nur in einer Transaktion mit Rollback
-  messen. Nebenbei Beispiel für ADR-0014: 9 Jobs, 1 Ableiter-Aufruf,
-  4 Fortschreibungen, 50 ms.
+- `schema/009_claim_jobs_scaling.sql`: candidates in order (depth, ID),
+  `job_ready` only up to the limit. Run `run-2026-12-01-e1`: max 7.8 s
+  → 2.2 s, first step 4.3 s → 1.2 s, median 127 ms, same result, all
+  checks green. Limit of 5 s per month met (E1).
+- `testbed/results/bottlenecks.md`: Postgres carries domain 1; no reason
+  for a graph database/queue. Early cutoff only takes effect in steps (552
+  carry-forwards month by month, 0 in one go). Measurement gaps: repeated
+  computation per step, reading during a wave (M4), synthetic
+  multiplication (#6).
+- Mishap while measuring: `EXPLAIN ANALYZE select
+  invalidate_dependents(…)` executes the function and set claims in
+  `lm_testbed` to `stale`. Test data only; worker until idle, loss-free
+  afterwards. Lesson: measure writing functions only in a transaction with
+  rollback. Incidentally an example for ADR-0014: 9 jobs, 1 deriver call,
+  4 carry-forwards, 50 ms.
 
-## 01.12.2026 – M4: MCP minimal mit Read-Sets
+## 2026-12-01 – M4: minimal MCP with read sets
 
-- SDK geprüft statt angenommen: `mcp` 2.3.0, API `MCPServer`/`@tool`/
-  `run("stdio")`; Client-Attribut heißt `structured_content`.
-- `schema/010_read_sets.sql`: Sitzungen, Read-Sets, Kanten Episode →
-  gelesene Version (mit Scope-Regel), `record_episode`, Trigger meldet
-  betroffene Episoden bei nicht gleichwertiger neuer Version oder
-  Rückzug, auch über gleichwertige Ketten (v1 ≡ v2 → v3). Test
-  `examples/05_read_sets.sql`.
-- `testbed/mcp_core.py` (Logik), `mcp_server.py` (7 Werkzeuge),
-  `questions.md` (10 Fragen), `mcp_acceptance.py` (auf DB-Kopie),
-  `mcp_smoke.py` (echtes stdio). Abnahme: 10/10 Fragen, Revisions-IDs
-  über MCP = `provenance()` als Eigentümer; Lesen als `lm_reader`;
-  Schwachstelle 6: geänderte Wiener Einwohnerzahl → beide gelesenen
-  Aussagen der Episode als `changed` gemeldet.
-- Befund und Korrektur: Read-Set über die ganze Sitzung zu grob (1.104
-  Kanten nach einer breiten Abfrage) → gilt jetzt je Aufgabe.
-  open-questions #21.
+- SDK checked instead of assumed: `mcp` 2.3.0, API `MCPServer`/`@tool`/
+  `run("stdio")`; the client attribute is called `structured_content`.
+- `schema/010_read_sets.sql`: sessions, read sets, edges episode → read
+  version (with scope rule), `record_episode`, trigger reports affected
+  episodes on a non-equivalent new version or retraction, also across
+  equivalent chains (v1 ≡ v2 → v3). Test `examples/05_read_sets.sql`.
+- `testbed/mcp_core.py` (logic), `mcp_server.py` (7 tools),
+  `questions.md` (10 questions), `mcp_acceptance.py` (on a DB copy),
+  `mcp_smoke.py` (real stdio). Acceptance: 10/10 questions, revision IDs
+  via MCP = `provenance()` as owner; reading as `lm_reader`; weakness 6:
+  changed Vienna population → both claims of the episode that were read
+  reported as `changed`.
+- Finding and fix: read set over the whole session too coarse (1,104 edges
+  after one broad query) → now applies per task. open-questions #21.
 
-## 01.12.2026 – M5 (Teil): Störfälle
+## 2026-12-01 – M5 (part): fault scenarios
 
-- Worker löst Ableiter nach (Name, Version) auf, damit Schattenversionen
-  eigenen Code haben (`derivers.BY_KEY`).
-- `testbed/faults.py`, je Fall eine Kopie von `lm_testbed`:
-  1. Vandalismus (Wien 2025 ×10, dann zurück): Dichte 4.890 → 48.900,
-     Wien kurz Platz 1 der Rangliste 2025; danach alle Werte identisch.
-  2. Rückzug der Linie `url:pop-stat.mashke.org` (26 Beobachtungen):
-     38 abhängige Aussagen geändert, 0 außerhalb, 144 Jobs.
-  3. Widerspruch (+5 %, andere Linie): `contested` + 1 Prüfeintrag.
-  4. Neues Abonnement (Höhenstufe) während des Laufs: nur die Stadt mit
-     neuer Beobachtung erhält eine Aussage (kein Backfill, #22).
-  5. Dichte v2 im Schatten: `shadow_diff` 4.892 vs. 4.892,447, aktive
-     Aussage bleibt von v1.
-- Offen in M5: Wertvertrag umsetzen (Schwachstelle 5, ADR-0015),
-  benannte Entscheidungsregel der Live-Schicht (Schwachstelle 7),
-  Gating beim Lesen während einer Welle.
+- Worker resolves derivers by (name, version), so that shadow versions have
+  their own code (`derivers.BY_KEY`).
+- `testbed/faults.py`, one copy of `lm_testbed` per case:
+  1. Vandalism (Vienna 2025 ×10, then back): density 4,890 → 48,900,
+     Vienna briefly rank 1 in the 2025 ranking; afterwards all values
+     identical.
+  2. Retraction of the lineage `url:pop-stat.mashke.org` (26
+     observations): 38 dependent claims changed, 0 outside, 144 jobs.
+  3. Contradiction (+5%, other lineage): `contested` + 1 review item.
+  4. New subscription (elevation level) during the run: only the city with
+     a new observation gets a claim (no backfill, #22).
+  5. Density v2 in shadow: `shadow_diff` 4,892 vs. 4,892.447, active claim
+     stays from v1.
+- Open in M5: implement the value contract (weakness 5, ADR-0015), named
+  decision rule of the live layer (weakness 7), gating when reading during
+  a wave.
 
-## 01.12.2026 – M5 abgeschlossen: Wertvertrag, Entscheidungsregeln, Gating
+## 2026-12-01 – M5 complete: value contract, decision rules, gating
 
-- **Wertvertrag (ADR-0015, Schwachstelle 5):** `schema/011_value_contracts.sql`
-  mit `term_contracts`, `unit_conversions`, `canonical_conditions`
-  (Regeln `year`, `number`, `quantity`), `values_equivalent` (`exact`,
-  `relative`, `set`). `record_claim_version` und Schattenvergleich nutzen
-  beides. Relative Toleranz vergleicht gegen den Anker der
-  Gleichwertigkeitskette, nicht gegen die Vorgängerin, sonst Drift (1.000 →
-  1.005 → 1.009 → 1.012 wäre jeweils < 1 %). Test `examples/06`: 300 K,
-  300.0 K und 26,85 °C eine Aussage, 310 K eine zweite.
-- Testbed: Vertrag für `place.population` (Stichtag → Jahr) ersetzt die
-  Regel aus `derivers.claim_conditions` nicht, macht sie aber in SQL
-  verbindlich. Werte bleiben exakt (#23).
-- **Entscheidungsregeln (ADR-0018, Schwachstelle 7):** `testbed/live.py`,
-  MCP-Werkzeuge `answer`, `list_rules`. Regeln `deriver_primary@1`,
-  `latest_recorded@1`, `most_lineages@1`, `most_lineages@2`.
-- **Gating (ADR-0019):** `schema/012_wave_gating.sql` mit `wave_status`
-  (für lm_reader, Allowlist erweitert) und `release_if_settled`; Worker legt
-  bei Leerlauf ein Release an; `query_claims`/`answer` mit `consistency`
-  (auto|live|release) und `read_from` je Zeile. Test `examples/07`.
-- **Messung** (`results/run-2026-12-01-m5.csv`, Lauf ohne Fremdlast):
-  Ergebnisse aller 120 Schritte identisch mit E1, Laufzeit +3 % (Summe
-  22,7 s statt 21,9 s, max 2,2 s). 119 Releases, 131.619
-  Mitgliedszeilen. Ein erster Lauf parallel zu den Kerntests zeigte bis
-  13 s je Schritt: Fremdlast auf derselben Instanz, nicht der Vertrag.
-  Lehre: Laufzeiten nur ohne parallele Tests messen.
-- **Abnahme M5** (`make testbed-m5`, auf Kopie):
-  - Schwachstelle 5: 1.506 Aussagen, alle Bedingungen kanonisch.
-  - Schwachstelle 7: 26 umstrittene Einwohnerzahlen. Befund: Die Regeln
-    unterscheiden sich auf diesen Daten kaum. `latest_recorded@1` stimmt
-    immer mit dem Ableiter überein (der wählt schon „belegt, dann
-    jüngste“); `most_lineages@1` entscheidet 25-mal nicht (1:1 Linien),
-    einmal anders (Prag 1880: 162.323 laut Ableiter, 350.000 aus zwei
-    Linien, davon eine unbelegt); `most_lineages@2` entscheidet dort
-    nicht. Umstrittene Werte sind hier fast immer Patt zweier Linien.
-  - Gating: mitten in der Welle (Wien ×10, ein Job gerechnet) liefert
-    `live` Einwohner 20.282.890 und keine Dichte (stale), `auto` aus dem
-    Release Einwohner 2.028.289 und Dichte 4.890 – zusammenpassend. Nach
-    der Welle neues Release, `auto` liest live.
-- Regression: M4-Abnahme, Rauchtest (10 Werkzeuge), fünf Störfälle grün.
+- **Value contract (ADR-0015, weakness 5):**
+  `schema/011_value_contracts.sql` with `term_contracts`,
+  `unit_conversions`, `canonical_conditions` (rules `year`, `number`,
+  `quantity`), `values_equivalent` (`exact`, `relative`, `set`).
+  `record_claim_version` and the shadow comparison use both. Relative
+  tolerance compares against the anchor of the equivalence chain, not
+  against the predecessor, otherwise drift (1,000 → 1,005 → 1,009 → 1,012
+  would each be < 1%). Test `examples/06`: 300 K, 300.0 K and 26.85 °C one
+  claim, 310 K a second.
+- Testbed: contract for `place.population` (point in time → year) does not
+  replace the rule from `derivers.claim_conditions`, but makes it binding
+  in SQL. Values stay exact (#23).
+- **Decision rules (ADR-0018, weakness 7):** `testbed/live.py`, MCP tools
+  `answer`, `list_rules`. Rules `deriver_primary@1`, `latest_recorded@1`,
+  `most_lineages@1`, `most_lineages@2`.
+- **Gating (ADR-0019):** `schema/012_wave_gating.sql` with `wave_status`
+  (for lm_reader, allowlist extended) and `release_if_settled`; the worker
+  creates a release when idle; `query_claims`/`answer` with `consistency`
+  (auto|live|release) and `read_from` per row. Test `examples/07`.
+- **Measurement** (`results/run-2026-12-01-m5.csv`, run without external
+  load): results of all 120 steps identical to E1, runtime +3% (sum 22.7 s
+  instead of 21.9 s, max 2.2 s). 119 releases, 131,619 member rows. A
+  first run in parallel with the core tests showed up to 13 s per step:
+  external load on the same instance, not the contract. Lesson: measure
+  runtimes only without parallel tests.
+- **Acceptance M5** (`make testbed-m5`, on a copy):
+  - Weakness 5: 1,506 claims, all conditions canonical.
+  - Weakness 7: 26 contested population figures. Finding: the rules hardly
+    differ on this data. `latest_recorded@1` always agrees with the
+    deriver (which already picks "referenced, then most recent");
+    `most_lineages@1` does not decide 25 times (1:1 lineages), once
+    differently (Prague 1880: 162,323 according to the deriver, 350,000
+    from two lineages, one of them unreferenced); `most_lineages@2` does
+    not decide there. Contested values here are almost always a tie
+    between two lineages.
+  - Gating: in the middle of the wave (Vienna ×10, one job computed)
+    `live` returns population 20,282,890 and no density (stale), `auto`
+    from the release population 2,028,289 and density 4,890 – consistent
+    with each other. After the wave a new release, `auto` reads live.
+- Regression: M4 acceptance, smoke test (10 tools), five fault scenarios
+  green.

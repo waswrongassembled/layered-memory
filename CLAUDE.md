@@ -1,129 +1,138 @@
 # CLAUDE.md – layered-memory
 
-Kurzfassung für jede Sitzung. Details stehen in `docs/`, hier nur Verweise.
+Short version for every session. Details live in `docs/`; this file only
+points there.
 
-## Ziel
+## Goal
 
-Nachvollziehbarer Wissenspool für KI-Agenten: Jede Angabe ist bis zu ihrer
-Quelle rückverfolgbar und wird automatisch neu berechnet, wenn sich ihre
-Grundlage ändert. Gegen drei Schwächen heutiger Modelle: Verluste beim Abruf
-über Text, Schlussfolgerungen ohne Grundlage, Echokammer durch reine
-Selbstprüfung. → `README.md`
+A traceable knowledge pool for AI agents: every statement can be traced
+back to its source and is recomputed automatically when its basis changes.
+Aimed at three weaknesses of today's models: losses when retrieving through
+text, conclusions without a basis, echo chambers from pure self-checking.
+→ `README.md`
 
-## Positionierung
+## Positioning
 
-Der Gedächtnis-Mechanismus (Historie, Herkunft, Kaskade, Prüfung) ist 2026
-gut erforscht (PACMI, MemTX, StateFuse, MemoRepair, MAP-Graph, MemClaw …):
-übernehmen, nicht neu erfinden. Eigener Beitrag: Rohbeobachtungen als
-Fundament, Zählung unabhängiger Herkunftslinien, Ontologie-Abonnements für
-neue Daten, Agentengedächtnis und Weltwissen in einem Modell.
+The memory mechanism (history, provenance, cascade, checks) is well
+researched in 2026 (PACMI, MemTX, StateFuse, MemoRepair, MAP-Graph,
+MemClaw …): adopt it, don't reinvent it. Own contribution: raw observations
+as the foundation, counting independent lineages, ontology subscriptions for
+new data, agent memory and world knowledge in one model.
 → `docs/prior-art.md`, `docs/research/`
 
-## Architektur in Kürze
+## Architecture in brief
 
-- **L0** `observations`: nur anhängen; Fehler werden durch neue Beobachtung
-  überholt (`supersedes_observation_id`).
-- **L1…Ln** `claims`/`claim_versions`: abgeleitete Aussagen mit Evidenz,
-  versioniert; Kanten `claim_inputs` mit Rolle
-  `derived_from|supports|contradicts|condition`. Widerspruch → `contested`.
-- **Live**: zur Anfragezeit, nicht gespeichert, Antwort mit Ableitungspfad +
-  Release-ID.
-- Outbox → Router (`route_outbox`, Ontologie-Abonnements) → Jobs nach Tiefe;
-  Rückzug → `invalidate_dependents` (transitiv). Gärtner + Stichproben für
-  fehlende Kanten.
-- Modelle: Lesen über MCP (typisiert), Schreiben nur als `proposals` mit
-  Pflicht-Evidenz.
-- Scopes als Baum `public → org → project/user`; Kanten nur zum eigenen Scope
-  oder zu Vorfahren.
+- **L0** `observations`: append only; errors are superseded by a new
+  observation (`supersedes_observation_id`).
+- **L1…Ln** `claims`/`claim_versions`: derived claims with evidence,
+  versioned; edges `claim_inputs` with role
+  `derived_from|supports|contradicts|condition`. Contradiction → `contested`.
+- **Live**: at query time, not stored; answer with derivation path, decision
+  rule (name@version) and where it was read from (live or release).
+- Outbox → router (`route_outbox`, ontology subscriptions) → jobs by depth;
+  retraction → `invalidate_dependents` (transitive). Gardener + samples for
+  missing edges. New derivers: shadow → rollout over existing data → promote.
+- Models: read via MCP (typed), write only as `proposals` with mandatory
+  evidence.
+- Scopes as a tree `public → org → project/user`; edges only to the own
+  scope or ancestors.
 
 → `docs/architecture.md`, `docs/adr/`, `docs/mcp-interface.md`,
 `docs/validation.md`
 
-## Getroffene Entscheidungen (nicht ohne Rückfrage umwerfen)
+## Decisions made (do not overturn without asking)
 
-- Postgres zuerst, eine Instanz, Outbox + Worker. Keine Graphdatenbank, kein
-  Differential Dataflow, keine Message-Queue, solange Messungen das nicht
-  begründen. Apache AGE höchstens als Zwischenschritt, falls rekursive Suche
-  klemmt.
-- Aussagen mit Evidenz statt Wahrheiten. Keine Aussage ohne Evidenz. Keine
-  Kante über Scope-Grenzen.
-- Testdomänen in dieser Reihenfolge: Wikidata → Software-Sicherheit (OSV) →
-  Wissenschaft mit Rückzügen (OpenAlex + Retraction Watch, einziger
-  Modell-Ableiter). MemDerive als externer Benchmark.
-- Wichtigste Messung: Nutzen der Kaskade (Ablation, `docs/open-questions.md`
-  #13). Bestätigt sich PACMIs Nullbefund, wackelt ein Kernargument.
+- Postgres first, one instance, outbox + worker. No graph database, no
+  differential dataflow, no message queue unless measurements justify it.
+  Apache AGE at most as an intermediate step if recursive queries get stuck.
+- Claims with evidence instead of truths. No claim without evidence. No edge
+  across scope boundaries.
+- Test domains in this order: Wikidata → software security (OSV) → science
+  with retractions (OpenAlex + Retraction Watch, the only model deriver).
+  MemDerive as external benchmark.
+- Most important measurement: benefit of the cascade (ablation,
+  `docs/open-questions.md` #13). If PACMI's null result holds, a core
+  argument wobbles.
 
-Plan und Gegenmaßnahmen zu den 8 bekannten Schwachstellen:
-`docs/testbed-plan.md`. Fahrplan: `docs/roadmap.md`.
+Plan and countermeasures for the 8 known weaknesses: `docs/testbed-plan.md`.
+Roadmap: `docs/roadmap.md`.
 
-## Arbeitsweise
+## Way of working
 
-- Widersprechen, wenn ein Ansatz Schwächen hat. Falsche Prämissen zuerst
-  klarstellen.
-- Nicht raten: Versionen, APIs, Datenformate, Zahlen prüfen. Annahmen als
-  **Annahme** kennzeichnen. Keine Quellen, URLs, Funktionsnamen erfinden.
-- Jede Architekturentscheidung als neues ADR in `docs/adr/` (fortlaufend
-  nummeriert; Status, Kontext, Entscheidung, Folgen, Verworfenes).
-- Schema nur über neue Dateien `schema/004_…` ff. ändern; bestehende nie
-  umschreiben.
-- Abweichungen vom Plan und offene Fragen in `docs/open-questions.md`, nicht
-  stillschweigend entscheiden.
-- Kleine Commits mit lauffähigem Stand, Messages auf Deutsch.
-  `scripts/test.sh` (Kerntest, ohne Netz) muss nach jedem Commit grün
-  sein; ab M2 zusätzlich `make test` (Python-Tests, Testbed-Testfälle).
-- Dokumente auf Deutsch, Code und Bezeichner auf Englisch.
-- Datenschutz: keine personenbezogenen Daten in `public`-Scope, Logs oder
-  Embeddings; beim Abruf externer Daten nur holen, was gebraucht wird.
-- Externe APIs höflich: User-Agent mit Kontakt, Rate-Limit, Cache.
+- Push back when an approach has weaknesses. Clarify wrong premises first.
+- Don't guess: check versions, APIs, data formats, numbers. Mark assumptions
+  as **Assumption**. Never invent sources, URLs or function names.
+- Every architecture decision as a new ADR in `docs/adr/` (numbered
+  sequentially; Status, Context, Decision, Consequences, Rejected
+  alternatives).
+- Change the schema only through new files `schema/0xx_…`; never rewrite
+  existing ones.
+- Deviations from the plan and open questions go into
+  `docs/open-questions.md`; don't decide silently.
+- Small commits with a working state. `scripts/test.sh` (core test, no
+  network) and `make test` (Python tests) must be green after every commit.
+  Push to `origin/main` after each completed milestone.
+- Language: all documents, code, identifiers, comments and commit messages
+  in English (decided 2026-12-01). Older German code comments and SQL
+  messages are translated when a file is touched. Conversation with the
+  user is in German.
+- Dates in documents as ISO (2026-12-01).
+- Privacy: no personal data in the `public` scope, logs or embeddings; when
+  fetching external data, fetch only what is needed.
+- Be polite to external APIs: User-Agent with contact, rate limit, cache.
+- Measure run times only without parallel load on the same Postgres
+  instance.
 
-## Befehle
+## Commands
 
 ```bash
-# Postgres 16 lokal starten (Homebrew, ohne Autostart beim Login)
+# Start Postgres 16 locally (Homebrew, no autostart at login)
 brew services run postgresql@16
 pg_isready
 
-# Schema + Beispiele in frische DB einspielen; Abbruch bei jedem Fehler/assert
-./scripts/test.sh lm_test        # löscht und erzeugt die DB lm_test neu
+# Load schema + examples into a fresh DB; aborts on any error/assert
+./scripts/test.sh lm_test        # drops and recreates the DB lm_test
 
-# Interaktiv
+# Interactive
 psql -d lm_test
 
-# Testbed (Python-Umgebung liegt außerhalb von iCloud)
+# Testbed (Python environment lives outside iCloud)
 python3 -m venv ~/.venvs/layered-memory
 ~/.venvs/layered-memory/bin/pip install -r testbed/requirements.txt
-export LM_CONTACT=<Kontakt für User-Agent>   # Pflicht, nicht ins Repo
-export LM_DATA_DIR=~/layered-memory-data     # Daten nicht im iCloud-Ordner
-~/.venvs/layered-memory/bin/python testbed/fetch.py all       # Phase 1
-LM_OFFLINE=1 ~/.venvs/layered-memory/bin/python testbed/fetch.py stream  # nur Cache
+export LM_CONTACT=<contact for User-Agent>   # required, never in the repo
+export LM_DATA_DIR=~/layered-memory-data     # data outside the iCloud folder
+~/.venvs/layered-memory/bin/python testbed/fetch.py all       # phase 1
+LM_OFFLINE=1 ~/.venvs/layered-memory/bin/python testbed/fetch.py stream  # cache only
 
-make test          # Kerntest (scripts/test.sh) + Python-Unittests
-make testbed-l0    # DB lm_testbed neu: Schema, testbed/ontology.sql, Strom → L0
-make testbed-worker # Ableiter rechnen lassen, bis nichts mehr offen ist
-make testbed-crash # Absturztest (M2-Abnahme)
-make testbed-replay # Phase 5: monatsweise abspielen + Prüfungen → testbed/results/
-make testbed-mcp   # M4-Abnahme: 10 Fragen, Schwachstelle 6, MCP-Rauchtest
-make testbed-faults # Phase 6: fünf Störfälle
-make testbed-m5    # M5-Abnahme: Wertvertrag, Entscheidungsregeln, Gating
-make testbed-rollout # Rollout neuer Ableiter über den Bestand (#22)
-make viz           # Ansicht erzeugen und im Browser öffnen
+make test          # core test (scripts/test.sh) + Python unit tests
+make testbed-l0    # new DB lm_testbed: schema, testbed/ontology.sql, stream → L0
+make testbed-worker # run derivers until nothing is open
+make testbed-crash # crash test (M2 acceptance)
+make testbed-replay # phase 5: replay month by month + checks → testbed/results/
+make testbed-mcp   # M4 acceptance: 10 questions, weakness 6, MCP smoke test
+make testbed-faults # phase 6: five fault scenarios
+make testbed-m5    # M5 acceptance: value contract, decision rules, gating
+make testbed-rollout # rollout of new derivers over existing data (#22)
+make viz           # generate the view and open it in the browser
+# Screenshots for docs/img/: serve $LM_DATA_DIR/viz via `python -m http.server`
+# (file:// is blocked for Playwright), capture sections, stop the server.
 
-# MCP-Server (stdio) in Claude Code einbinden; Scope/Akteur per LM_SCOPE/LM_ACTOR
+# Add the MCP server (stdio) to Claude Code; scope/actor via LM_SCOPE/LM_ACTOR
 claude mcp add layered-memory -- ~/.venvs/layered-memory/bin/python testbed/mcp_server.py
 ```
 
-`scripts/test.sh` spielt `schema/*.sql` und `examples/*.sql` in
-Dateinamen-Reihenfolge ein. Neue Schemadateien und Beispiele werden damit
-automatisch mitgetestet.
+`scripts/test.sh` loads `schema/*.sql` and `examples/*.sql` in file name
+order. New schema files and examples are tested automatically.
 
-## Dateien
+## Files
 
-| Pfad | Inhalt |
+| Path | Contents |
 |---|---|
-| `schema/001_core.sql` | Tabellen |
-| `schema/002_functions.sql` | Trigger, Router, Invalidierung, Prüfpipeline, Herkunft |
-| `schema/003_rls.sql` | Row-Level-Security je Scope |
-| `schema/004_…` ff. | Änderungen, je Thema eine Datei |
-| `examples/` | Durchgespielte Szenarien mit `assert` (= Tests) |
-| `docs/testbed-plan.md` | Testbed, Schwachstellen, Engpassmessung |
-| `docs/open-questions.md` | Offene Entscheidungen |
+| `schema/001_core.sql` | Tables |
+| `schema/002_functions.sql` | Triggers, router, invalidation, check pipeline, provenance |
+| `schema/003_rls.sql` | Row-level security per scope |
+| `schema/004_…` ff. | Changes, one file per topic |
+| `examples/` | Scenarios with `assert` (= tests) |
+| `docs/img/<testbed>/` | Screenshots of the view per testbed |
+| `docs/testbed-plan.md` | Testbeds, weaknesses, bottleneck measurement |
+| `docs/open-questions.md` | Open decisions |

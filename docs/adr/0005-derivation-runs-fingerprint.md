@@ -1,18 +1,18 @@
-# ADR-0005: Ableitungsläufe mit Eingabe-Fingerabdruck
+# ADR-0005: Derivation runs with an input fingerprint
 
-Status: vorgeschlagen
+Status: proposed
 
-## Kontext
-Modell-Ableitungen sind nicht deterministisch. Ein Lauf ohne Datenänderung
-kann anders ausfallen. Das würde Werte flattern lassen und unnötige
-Invalidierungswellen auslösen.
+## Context
+Model derivations are not deterministic. A run without any data change can
+turn out differently. That would make values flicker and trigger unnecessary
+invalidation waves.
 
-## Entscheidung
-- `derivers`: Name, Version, Art, Modell-ID, Prompt-Hash, Regelquelle.
-- `derivation_runs` eindeutig je (Scope, Ableiter, Fingerabdruck der Eingaben).
-  Gleiche Eingaben → Ergebnis wird wiederverwendet.
-- Neue Ableiterversionen laufen zuerst im Schattenmodus. Abweichungen gehen in
-  die Prüfwarteschlange (`shadow_diff`), erst danach wird umgeschaltet.
+## Decision
+- `derivers`: name, version, kind, model ID, prompt hash, rule source.
+- `derivation_runs` unique per (scope, deriver, input fingerprint).
+  Same inputs → the result is reused.
+- New deriver versions run in shadow mode first. Deviations go to the review
+  queue (`shadow_diff`), and only then is the switch made.
 
-## Folgen
-+ Reproduzierbar und messbar beim Modellwechsel.
+## Consequences
++ Reproducible and measurable when changing models.
