@@ -122,3 +122,23 @@
     - `ranking_by_population`: je Jahr ab 2010 (Subjekt
       `capitals:europe`, Bedingung `year`), je Stadt der genaueste Stichtag
       im Jahr. Städte ohne Wert im Jahr fehlen in der Liste.
+19. **Befunde aus Testbed-Phase 4 (Worker, 01.12.2026):**
+    - Ein Job = eine Transaktion (`claim_jobs` mit Limit 1). Absturz
+      zwischen und innerhalb von Jobs: gleicher Endstand
+      (`make testbed-crash`). Die Lease wirkt nur bei mehreren Prozessen.
+    - Worker-Regeln ohne Schemaänderung: Eingangs-Job, dessen Auslöser
+      eine gleichwertige Version ist, wird übersprungen; Ergebnis gleich
+      aktueller nicht-veralteter Version (Wert + Fingerabdruck) wird nicht
+      geschrieben; Eingangs-Jobs rechnen immer neu (Fortschreiben dort wäre
+      falsch, weil eine neue Eingabe noch keine Kante hat).
+    - **Early Cutoff greift beim Laden in einem Stück fast nie:**
+      gesamter Strom auf einmal → 273 gleichwertige Versionen, aber 0
+      Fortschreibungen. Eingangs-Jobs (Tiefe 0) rechnen die Abhängigen neu,
+      bevor deren Invalidierungs-Job drankommt. Die Ersparnis nach ADR-0014
+      hängt also von der Schrittgröße ab; Phase 5 misst je Monat. Für E2
+      (Kaskaden-Ablation) relevant.
+    - **Engpass `claim_jobs`:** prüft `job_ready` für alle wartenden Jobs,
+      bevor sortiert und begrenzt wird → Aufwand je Job wächst mit der
+      Warteschlange. Gesamter Strom: 10.524 Jobs in 126 s (12 ms/Job),
+      Worker-Prozess 4 % CPU, also Datenbank. Gegenmaßnahme (erst prüfen,
+      dann bereit; Bündelung) gehört zu E1, noch nicht umgesetzt.

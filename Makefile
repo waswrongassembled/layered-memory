@@ -3,7 +3,7 @@ PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 viz
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash viz
 
 test: test-sql test-py
 
@@ -23,6 +23,14 @@ testbed-db:
 # Phase 2: ganzen Strom nach L0 (offline, aus $(LM_DATA_DIR)/stream.jsonl)
 testbed-l0: testbed-db
 	$(PY) testbed/load_l0.py --db dbname=$(TESTBED_DB)
+
+# Phase 4: Worker rechnet, bis nichts mehr offen ist
+testbed-worker:
+	$(PY) testbed/worker.py --db dbname=$(TESTBED_DB) --until-idle
+
+# M2-Abnahme: Absturz mitten in der Welle (legt lm_testbed neu an)
+testbed-crash:
+	PY=$(PY) ./testbed/crash_test.sh
 
 # Lokale Ansicht als eine HTML-Datei: $(LM_DATA_DIR)/viz/index.html
 viz:

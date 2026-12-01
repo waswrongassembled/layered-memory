@@ -232,3 +232,23 @@ Entscheidung; A6 (Statushistorie) ist nicht Teil von M0.
 - Einheiten-QIDs per `wbgetentities` geprüft statt aus dem Gedächtnis;
   dabei zwei Eingabefehler in Wikidata gefunden („2021“, „Metra“ als
   Einheit).
+
+## 01.12.2026 – Testbed Phase 4 (Worker)
+
+- `testbed/worker.py`: `route_outbox` → `claim_jobs` (Limit 1) → Ableiter
+  → `record_claim_version`/`retract_claim`/`carry_forward_claim_version`
+  → `complete_job`, je Job eine Transaktion; Fehler über `fail_job`
+  (Versuch wird nach Rollback neu gezählt). `--until-idle` für Abspielen,
+  sonst `LISTEN outbox` + Polling alle 5 s.
+- Ausgangszustand + Dez. 2016 (837 Beobachtungen): 1.825 Jobs, 576
+  Aussagen, 4,8 s, nichts `stale`, keine offenen oder fehlgeschlagenen
+  Jobs.
+- Gesamter Strom danach in einem Stück (6.455 Beobachtungen): 10.524
+  Jobs in 126 s; Endstand 1.522 Aussagen (1.156 Einwohnerzahlen, je 49
+  Zeitreihen/Dichten/Staaten/Regierungschefs, 47 Wachstumsraten, 17
+  Ranglisten), 12 `contested`, 51 zurückgezogen, 0 ohne L0-Wurzel.
+- Absturztest (M2-Abnahme): Abbruch nach 700 Jobs bzw. im 900. Job vor
+  dem Commit → Neustart → gleicher Endstand (md5 über alle aktuellen
+  Aussagen). `make testbed-crash`.
+- Befunde (Early Cutoff greift beim Laden in einem Stück nicht;
+  `claim_jobs` skaliert mit der Warteschlange): open-questions #19.

@@ -99,6 +99,8 @@ LM_OFFLINE=1 ~/.venvs/layered-memory/bin/python testbed/fetch.py stream  # nur C
 
 make test          # Kerntest (scripts/test.sh) + Python-Unittests
 make testbed-l0    # DB lm_testbed neu: Schema, testbed/ontology.sql, Strom → L0
+make testbed-worker # Ableiter rechnen lassen, bis nichts mehr offen ist
+make testbed-crash # Absturztest (M2-Abnahme)
 make viz           # Ansicht erzeugen und im Browser öffnen
 ```
 
