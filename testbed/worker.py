@@ -57,9 +57,12 @@ def jsonb(v):
 
 
 class Worker:
-    def __init__(self, conn, worker_id="w1", lease="5 minutes", crash_in_job=None, derivers=None):
+    def __init__(self, conn, worker_id="w1", lease="5 minutes", crash_in_job=None, derivers=None,
+                 batch=None):
         self.conn = conn
         self.dv = derivers or dv
+        self.batch = batch  # weakness 8: up to N jobs of one depth per transaction, each target once
+        self._single = 0  # after a failed batch: process this many jobs one by one
         self.crash_in_job = crash_in_job  # crash test: exit in the N-th job before commit
         self.worker_id = worker_id
         self.lease = lease
@@ -117,7 +120,8 @@ class Worker:
         while True:
             routed = self.route()
             worked = 0
-            while self.step():
+            step = self.step_batch if self.batch else self.step
+            while step():
                 worked += 1
                 if max_jobs is not None and self.stats["jobs"] >= max_jobs:
                     return self.stats
@@ -126,6 +130,77 @@ class Worker:
             if routed == 0 and worked == 0 and self.idle():
                 self.release_if_settled()
                 return self.stats
+
+    def step_batch(self):
+        """Batching (weakness 8): claim up to `batch` jobs of the lowest ready
+        depth, collect their targets, compute each target once, write, and
+        complete all jobs in one transaction. A failing batch is rolled back
+        and its jobs are processed one by one (so fail_job applies per job)."""
+        if self._single > 0:
+            self._single -= 1
+            return self.step()
+        with self.conn.cursor() as cur:
+            cur.execute("""select id, deriver_id, target_claim_id, trigger_ref, reason, depth
+                             from claim_jobs(%s, %s, %s::interval)""", (self.worker_id, self.batch, self.lease))
+            rows = cur.fetchall()
+            if not rows:
+                self.conn.rollback()
+                return False
+            depth = rows[0][5]
+            keep = [r for r in rows if r[5] == depth]
+            back = [r[0] for r in rows if r[5] != depth]
+            if back:
+                cur.execute("""update jobs set status = 'queued', locked_by = null, locked_until = null,
+                                      attempts = attempts - 1 where id = any(%s)""", (back,))
+        try:
+            todo = {}  # (deriver id, target) -> (deriver, trigger)
+            for job_id, deriver_id, target_claim, trigger_ref, reason, _ in keep:
+                if reason == "rollout":
+                    self.process(job_id, deriver_id, target_claim, trigger_ref, reason, depth)
+                    continue
+                for tgt, deriver in self.job_targets(deriver_id, target_claim, trigger_ref):
+                    key = (str(deriver_id), tgt)
+                    if key in todo:
+                        self.stats["batched_duplicate"] += 1
+                    else:
+                        todo[key] = (deriver, trigger_ref)
+            for (deriver_id, tgt), (deriver, trigger_ref) in todo.items():
+                self.derive_and_write(deriver, deriver_id, tgt, trigger_ref)
+            with self.conn.cursor() as cur:
+                for r in keep:
+                    cur.execute("select complete_job(%s, %s)", (r[0], self.worker_id))
+            self.conn.commit()
+            self.stats["jobs"] += len(keep)
+            self.stats["batches"] += 1
+        except Exception:
+            self.conn.rollback()
+            self.stats["batch_fallback"] += 1
+            self._single = len(keep)
+        return True
+
+    def job_targets(self, deriver_id, target_claim, trigger_ref):
+        """Targets of a non-rollout job, as process() would compute them;
+        target jobs that can be carried forward are carried forward here."""
+        meta = self.derivers[str(deriver_id)]
+        deriver = self.dv.BY_KEY.get((meta["name"], meta["version"])) or self.dv.BY_NAME[meta["name"]]
+        cur = self.conn.cursor()
+        if target_claim is not None:
+            cur.execute("select term_id, subject, conditions from claims where id = %s", (target_claim,))
+            term, subject, conditions = cur.fetchone()
+            if meta["early_cutoff"] and not meta["reads_provenance"]:
+                cur.execute("select can_carry_forward(%s)", (target_claim,))
+                if cur.fetchone()[0]:
+                    cur.execute("select carry_forward_claim_version(%s)", (target_claim,))
+                    self.stats["carried_forward"] += 1
+                    return []
+            return [(self.dv.target(term, subject, conditions), deriver)]
+        kind = self.ref_kind(trigger_ref)
+        if kind == "claim_version":
+            cur.execute("select equivalent_to from claim_versions where id = %s", (trigger_ref,))
+            if cur.fetchone()[0] is not None:
+                self.stats["skipped_equivalent_trigger"] += 1
+                return []
+        return [(t, deriver) for t in deriver.targets(self.conn, kind, trigger_ref)]
 
     def run_forever(self):
         """LISTEN outbox as wake-up call, polling every 5 s as fallback."""
@@ -157,28 +232,12 @@ class Worker:
 
     # -- one job ---------------------------------------------------------
     def process(self, job_id, deriver_id, target_claim, trigger_ref, reason, depth):
-        meta = self.derivers[str(deriver_id)]
-        deriver = self.dv.BY_KEY.get((meta["name"], meta["version"])) or self.dv.BY_NAME[meta["name"]]
-        cur = self.conn.cursor()
-
-        if target_claim is not None:
-            cur.execute("select term_id, subject, conditions from claims where id = %s", (target_claim,))
-            term, subject, conditions = cur.fetchone()
-            if meta["early_cutoff"] and not meta["reads_provenance"]:
-                cur.execute("select can_carry_forward(%s)", (target_claim,))
-                if cur.fetchone()[0]:
-                    cur.execute("select carry_forward_claim_version(%s)", (target_claim,))
-                    self.stats["carried_forward"] += 1
-                    return
-            self.derive_and_write(deriver, deriver_id, self.dv.target(term, subject, conditions),
-                                  trigger_ref)
-            return
-
-        kind = self.ref_kind(trigger_ref)
         if reason == "rollout":
             # Existing data: the trigger can be a carried-forward version,
             # the equivalence check does not apply here (#22)
-            for tgt in deriver.targets(self.conn, kind, trigger_ref):
+            meta = self.derivers[str(deriver_id)]
+            deriver = self.dv.BY_KEY.get((meta["name"], meta["version"])) or self.dv.BY_NAME[meta["name"]]
+            for tgt in deriver.targets(self.conn, self.ref_kind(trigger_ref), trigger_ref):
                 key = (str(deriver_id), tgt)
                 if key in self.rolled_out:
                     self.stats["rollout_duplicate"] += 1
@@ -186,12 +245,7 @@ class Worker:
                 self.rolled_out.add(key)
                 self.derive_and_write(deriver, deriver_id, tgt, trigger_ref)
             return
-        if kind == "claim_version":
-            cur.execute("select equivalent_to from claim_versions where id = %s", (trigger_ref,))
-            if cur.fetchone()[0] is not None:
-                self.stats["skipped_equivalent_trigger"] += 1
-                return
-        for tgt in deriver.targets(self.conn, kind, trigger_ref):
+        for tgt, deriver in self.job_targets(deriver_id, target_claim, trigger_ref):
             self.derive_and_write(deriver, deriver_id, tgt, trigger_ref)
 
     def ref_kind(self, ref):
@@ -267,6 +321,7 @@ def main(argv=None):
     ap.add_argument("--worker-id", default=f"w-{os.getpid()}")
     ap.add_argument("--lease", default="5 minutes")
     ap.add_argument("--domain", choices=sorted(DOMAINS), default="wikidata")
+    ap.add_argument("--batch", type=int, default=None, help="batching: up to N jobs of one depth at once")
     ap.add_argument("--until-idle", action="store_true", help="stop as soon as nothing is open")
     ap.add_argument("--max-jobs", type=int, default=None, help="exit hard after N jobs (crash test)")
     ap.add_argument("--crash-in-job", type=int, default=None,
@@ -279,7 +334,7 @@ def main(argv=None):
         mod = domain_module(args.domain)
         mod.register(conn)
         conn.commit()
-        w = Worker(conn, args.worker_id, args.lease, args.crash_in_job, mod)
+        w = Worker(conn, args.worker_id, args.lease, args.crash_in_job, mod, args.batch)
         t0 = time.monotonic()
         if args.until_idle or args.max_jobs or args.crash_in_job:
             w.run_until_idle(args.max_jobs)

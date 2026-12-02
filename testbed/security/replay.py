@@ -38,10 +38,10 @@ from worker import Worker  # noqa: E402
 
 FIELDS = ["step", "to", "observations", "releases", "advisories", "retractions", "jobs", "max_depth",
           "ms", "computed", "written", "carried_forward", "unchanged", "skipped_equivalent_trigger",
-          "retracted", "nothing", "failed", "claims_current", "checked", "loss_free", "diffs",
+          "retracted", "nothing", "failed", "batched_duplicate", "claims_current", "checked", "loss_free", "diffs",
           "provenance", "ungrounded"]
 STATS = ["computed", "written", "carried_forward", "unchanged", "skipped_equivalent_trigger",
-         "retracted", "nothing", "failed"]
+         "retracted", "nothing", "failed", "batched_duplicate"]
 
 
 def iso(d):
@@ -55,6 +55,7 @@ def main(argv=None):
     ap.add_argument("--check-every", type=int, default=1)
     ap.add_argument("--limit-steps", type=int, default=None)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--batch", type=int, default=None, help="worker batching (weakness 8): jobs per batch")
     args = ap.parse_args(argv)
 
     import psycopg
@@ -90,7 +91,7 @@ def main(argv=None):
             t0 = time.perf_counter()
             load_l0.load(conn, batch)
             conn.commit()
-            w = Worker(conn, f"sec-{os.getpid()}", derivers=derive)
+            w = Worker(conn, f"sec-{os.getpid()}", derivers=derive, batch=args.batch)
             w.run_until_idle()
             ms = round((time.perf_counter() - t0) * 1000)
 
