@@ -50,6 +50,12 @@ dependency graph. Example, materials research:
 L0 measurement series → L1 calibrated measured value → L2 material property
 under condition → L3 live: "Which material meets requirement A?"
 
+Real example from the Wikidata testbed (more in
+[`img/testbed-wikidata/`](img/testbed-wikidata/README.md)): L0 revisions on
+the left, L1 yearly claims, L2 series, L3 growth rate on the right.
+
+![Provenance tree from the Wikidata testbed](img/testbed-wikidata/provenance-tree-growth.png)
+
 ## 3. Terms
 
 **Observation:** What the system cannot exactly reproduce by itself.

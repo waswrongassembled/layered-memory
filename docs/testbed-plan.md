@@ -2,6 +2,10 @@
 
 Assignment for Claude Code. Stored in the repo as `docs/testbed-plan.md`. Builds on the existing schema (`schema/001–003`) and changes it only where explicitly stated here.
 
+Result of domain 1 (screenshots: [`img/testbed-wikidata/`](img/testbed-wikidata/README.md)):
+
+![Provenance tree from the Wikidata testbed](img/testbed-wikidata/provenance-tree-growth.png)
+
 ## Preparation: state of research
 
 The memory mechanism is being researched intensively in 2026 (overview in `docs/prior-art.md`). Read before phase 1 and record adoptions in `docs/open-questions.md`:

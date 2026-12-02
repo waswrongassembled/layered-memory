@@ -112,7 +112,8 @@ unreferenced one (151 m) from different lineages:
 ![Contested claim](docs/img/testbed-wikidata/provenance-tree-contested.png)
 
 The view is a single local HTML file generated from the database
-(`make viz`, source [`testbed/viz.py`](testbed/viz.py)).
+(`make viz`, source [`testbed/viz.py`](testbed/viz.py)). All screenshots:
+[`docs/img/testbed-wikidata/`](docs/img/testbed-wikidata/README.md).
 
 ### Domain 2: software security (OSV) – planned (M7)
 
