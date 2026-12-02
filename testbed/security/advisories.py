@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 import zipfile
@@ -50,9 +51,12 @@ def sec_dir() -> Path:
     return fetch.data_dir() / "security"
 
 
-def git(repo, *args, input=None):
+def git(repo, *args, input=None, lazy=True):
+    """lazy=False: a missing blob in the partial clone is reported, not
+    fetched one by one (GIT_NO_LAZY_FETCH)."""
+    env = None if lazy else dict(os.environ, GIT_NO_LAZY_FETCH="1")
     return subprocess.run(["git", "-C", str(sec_dir() / "repos" / repo), *args], input=input,
-                           capture_output=True, check=True).stdout
+                           capture_output=True, check=True, env=env).stdout
 
 
 def osv_pypi_ids():
@@ -94,7 +98,7 @@ def fetch_blobs(repo, oids):
     """Partial clone: fetch missing blobs in batches."""
     oids = sorted(set(oids))
     have = git(repo, "cat-file", "--batch-check=%(objectname) %(objecttype)",
-               input="\n".join(oids).encode() + b"\n").decode()
+               input="\n".join(oids).encode() + b"\n", lazy=False).decode()
     missing = [ln.split()[0] for ln in have.splitlines() if ln.endswith("missing")]
     for i in range(0, len(missing), 500):
         git(repo, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags",

@@ -235,3 +235,14 @@
     actually need it in M6.
     → **Decided 2026-12-01:** (a) flag, (b) only on demand
     from M6.
+25. **OSV has no history (M7 preparation, 2026-12-02):** the testbed plan
+    assumed every version of an OSV entry is available ("new version when
+    `modified` changes"). The per-ecosystem exports and the OSV API only
+    serve the current state. Options: (a) git history of the advisory
+    databases OSV imports from (PyPA, GitHub), (b) GitHub only, (c) current
+    snapshot only, no replay. Also open: ecosystem (npm or PyPI), scope,
+    resolution rules.
+    → **Decided 2026-12-02:** (a) PyPA + GitHub reviewed advisories via
+    git, ecosystem PyPI, top 200 + closure over two years day by day,
+    fixed environment without extras. ADR-0023. Consequence: the
+    cross-check against the OSV API is only possible for the final state.
