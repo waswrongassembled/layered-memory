@@ -1,17 +1,22 @@
-# layered-memory – Einstiegspunkte. Kerntest bleibt scripts/test.sh.
+# layered-memory – entry points. The core test stays scripts/test.sh.
 PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
+SECURITY_DB ?= lm_security
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security security-fetch security-db security-replay
 
-test: test-sql test-py
+test: test-sql test-py test-security
 
 test-sql:
 	./scripts/test.sh lm_test > /dev/null
 
 test-py:
 	$(PY) -m unittest discover -s testbed -p 'test_*.py'
+
+# Domain 2 end to end on synthetic data (DB lm_sec_smoke, no network)
+test-security:
+	$(PY) testbed/security/smoke.py > /dev/null
 
 # Frische Testbed-Datenbank: Schema + Ontologie, ohne Beispiele
 testbed-db:
@@ -57,3 +62,19 @@ testbed-faults:
 viz:
 	$(PY) testbed/viz.py --db dbname=$(TESTBED_DB)
 	open $(LM_DATA_DIR)/viz/index.html
+
+# Domain 2 (ADR-0023): fetch PyPI releases and advisory history (needs LM_CONTACT)
+security-fetch:
+	$(PY) testbed/security/pypi.py all
+	$(PY) testbed/security/advisories.py
+
+# Fresh security database: schema + domain-2 ontology
+security-db:
+	dropdb --if-exists $(SECURITY_DB)
+	createdb $(SECURITY_DB)
+	for f in schema/*.sql testbed/security/ontology.sql; do \
+	  psql -q -v ON_ERROR_STOP=1 -d $(SECURITY_DB) -f $$f || exit 1; done
+
+# Domain 2 replay day by day with checks
+security-replay: security-db
+	$(PY) testbed/security/replay.py --db dbname=$(SECURITY_DB)

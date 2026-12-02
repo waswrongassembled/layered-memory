@@ -6,3 +6,5 @@ urllib3==2.8.0
 psycopg==3.3.9
 psycopg-binary==3.3.9
 mcp==2.3.0
+packaging==26.4
+PyYAML==6.0.4

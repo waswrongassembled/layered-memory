@@ -114,6 +114,9 @@ make testbed-faults # phase 6: five fault scenarios
 make testbed-m5    # M5 acceptance: value contract, decision rules, gating
 make testbed-rollout # rollout of new derivers over existing data (#22)
 make viz           # generate the view and open it in the browser
+make security-fetch  # domain 2: PyPI releases + advisory history (git clones in $LM_DATA_DIR/security/repos)
+make security-replay # domain 2: new DB lm_security, replay day by day + checks
+make test-security   # domain 2 end to end on synthetic data (part of make test)
 # Screenshots for docs/img/: serve $LM_DATA_DIR/viz via `python -m http.server`
 # (file:// is blocked for Playwright), capture sections, stop the server.
 
@@ -133,6 +136,7 @@ order. New schema files and examples are tested automatically.
 | `schema/003_rls.sql` | Row-level security per scope |
 | `schema/004_…` ff. | Changes, one file per topic |
 | `examples/` | Scenarios with `assert` (= tests) |
+| `testbed/security/` | Domain 2 (PyPI + OSV): fetch, resolver, derivers, replay (ADR-0023) |
 | `docs/img/<testbed>/` | Screenshots of the view per testbed |
 | `docs/testbed-plan.md` | Testbeds, weaknesses, bottleneck measurement |
 | `docs/open-questions.md` | Open decisions |

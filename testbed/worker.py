@@ -1,28 +1,32 @@
 #!/usr/bin/env python3
-"""Testbed Phase 4: Worker. Outbox routen, Jobs holen, Ableiter ausführen.
+"""Testbed phase 4: worker. Route the outbox, claim jobs, run derivers.
 
-Ein Job = eine Transaktion (claim_jobs mit Limit 1, rechnen, schreiben,
-complete_job). Bricht der Prozess mitten im Job ab, rollt Postgres alles
-zurück und der Job ist wieder frei; die Lease schützt nur gegen hängende
-Worker in anderen Prozessen.
+One job = one transaction (claim_jobs with limit 1, compute, write,
+complete_job). If the process dies mid-job, Postgres rolls everything back
+and the job is free again; the lease only protects against hung workers in
+other processes.
 
-Ablauf je Job:
-  - Ziel-Job (invalidiert): darf der Ableiter fortschreiben (ADR-0014) und
-    ist can_carry_forward wahr → carry_forward_claim_version, ohne Rechnung.
-    Sonst neu rechnen.
-  - Eingangs-Job (neues Ereignis): Ableiter bestimmt die betroffenen Ziele.
-    Auslöser ist eine gleichwertige Version (equivalent_to) → nichts zu
-    tun: Wer die Vorversion als Eingabe hatte, wird über die Invalidierung
-    fortgeschrieben; alle anderen sehen denselben Wert wie zuvor.
-  - Ergebnis gleich der aktuellen, nicht veralteten Version (Wert und
-    Fingerabdruck der Eingaben) → nicht schreiben.
-  - Kein Ergebnis → Aussage zurückziehen (retract_claim), falls vorhanden.
+Per job:
+  - Target job (invalidated): if the deriver may carry forward (ADR-0014)
+    and can_carry_forward is true -> carry_forward_claim_version without
+    computing. Otherwise recompute.
+  - Input job (new event): the deriver determines the affected targets. If
+    the trigger is an equivalent version (equivalent_to) there is nothing
+    to do: whoever had the previous version as input is carried forward
+    through invalidation; everyone else sees the same value as before.
+  - Result equal to the current, non-stale version (value and input
+    fingerprint) -> do not write.
+  - No result -> retract the claim (retract_claim), if there is one.
 
-Aufruf:
-  python testbed/worker.py [--db lm_testbed] [--until-idle] [--max-jobs N]
+Domains: --domain wikidata (testbed/derivers.py, default) or security
+(testbed/security/derive.py, ADR-0023).
+
+Usage:
+  python testbed/worker.py [--db lm_testbed] [--domain wikidata] [--until-idle] [--max-jobs N]
 """
 
 import argparse
+import importlib
 import json
 import os
 import sys
@@ -34,6 +38,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import derivers as dv  # noqa: E402
 
+DOMAINS = {"wikidata": "derivers", "security": "derive"}
+
+
+def domain_module(name):
+    """Deriver module of a test domain (same interface, see derivers.py)."""
+    if name == "security":
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "security"))
+    return importlib.import_module(DOMAINS[name])
+
 POLL_SECONDS = 5
 WORKER_ACTOR = "00000000-0000-0000-0001-000000000003"
 
@@ -44,13 +57,14 @@ def jsonb(v):
 
 
 class Worker:
-    def __init__(self, conn, worker_id="w1", lease="5 minutes", crash_in_job=None):
+    def __init__(self, conn, worker_id="w1", lease="5 minutes", crash_in_job=None, derivers=None):
         self.conn = conn
-        self.crash_in_job = crash_in_job  # Absturztest: im N-ten Job vor dem Commit beenden
+        self.dv = derivers or dv
+        self.crash_in_job = crash_in_job  # crash test: exit in the N-th job before commit
         self.worker_id = worker_id
         self.lease = lease
         self.stats = Counter()
-        self.rolled_out = set()  # (Ableiter, Ziel) je Prozess: Rollout rechnet jedes Ziel einmal
+        self.rolled_out = set()  # (deriver, target) per process: rollout computes each target once
         with conn.cursor() as cur:
             cur.execute("select id, name, version, early_cutoff, reads_provenance from derivers")
             self.derivers = {str(r[0]): {"name": r[1], "version": r[2], "early_cutoff": r[3],
@@ -58,7 +72,7 @@ class Worker:
                              for r in cur.fetchall()}
         conn.commit()
 
-    # -- Schleife --------------------------------------------------------
+    # -- loop ------------------------------------------------------------
     def route(self, limit=1000):
         with self.conn.cursor() as cur:
             cur.execute("select route_outbox(%s)", (limit,))
@@ -68,7 +82,7 @@ class Worker:
         return n
 
     def step(self):
-        """Einen Job bearbeiten. False, wenn keiner bereit war."""
+        """Process one job. False if none was ready."""
         with self.conn.cursor() as cur:
             cur.execute("""select id, deriver_id, target_claim_id, trigger_ref, reason, depth
                              from claim_jobs(%s, 1, %s::interval)""", (self.worker_id, self.lease))
@@ -80,14 +94,14 @@ class Worker:
         try:
             self.process(*row)
             if self.crash_in_job is not None and self.stats["jobs"] + 1 >= self.crash_in_job:
-                os._exit(4)  # geschrieben, nicht committet
+                os._exit(4)  # written, not committed
             with self.conn.cursor() as cur:
                 cur.execute("select complete_job(%s, %s)", (job_id, self.worker_id))
             self.conn.commit()
             self.stats["jobs"] += 1
-        except Exception as exc:  # Job als fehlgeschlagen buchen, weiterarbeiten
-            # Rollback nimmt auch die Übernahme samt attempts zurück; neu
-            # übernehmen, damit der Versuch zählt und fail_job greift.
+        except Exception as exc:  # book the job as failed, keep working
+            # The rollback also undoes the claim including attempts; claim it
+            # again so the attempt counts and fail_job applies.
             self.conn.rollback()
             with self.conn.cursor() as cur:
                 cur.execute("""update jobs set status = 'running', locked_by = %s,
@@ -114,7 +128,7 @@ class Worker:
                 return self.stats
 
     def run_forever(self):
-        """LISTEN outbox als Weckruf, Polling alle 5 s als Rückfallebene."""
+        """LISTEN outbox as wake-up call, polling every 5 s as fallback."""
         with self.conn.cursor() as cur:
             cur.execute("listen outbox")
         self.conn.commit()
@@ -124,9 +138,9 @@ class Worker:
                 pass
 
     def release_if_settled(self):
-        """Leerlauf: Release als letzter konsistenter Stand für Leser (ADR-0019)."""
+        """Idle: release as the last consistent state for readers (ADR-0019)."""
         with self.conn.cursor() as cur:
-            cur.execute("select release_if_settled(%s, %s)", (dv.SCOPE_PUBLIC, WORKER_ACTOR))
+            cur.execute("select release_if_settled(%s, %s)", (self.dv.SCOPE_PUBLIC, WORKER_ACTOR))
             rel = cur.fetchone()[0]
         self.conn.commit()
         if rel is not None:
@@ -141,10 +155,10 @@ class Worker:
         self.conn.commit()
         return n == 0
 
-    # -- ein Job ---------------------------------------------------------
+    # -- one job ---------------------------------------------------------
     def process(self, job_id, deriver_id, target_claim, trigger_ref, reason, depth):
         meta = self.derivers[str(deriver_id)]
-        deriver = dv.BY_KEY.get((meta["name"], meta["version"])) or dv.BY_NAME[meta["name"]]
+        deriver = self.dv.BY_KEY.get((meta["name"], meta["version"])) or self.dv.BY_NAME[meta["name"]]
         cur = self.conn.cursor()
 
         if target_claim is not None:
@@ -156,14 +170,14 @@ class Worker:
                     cur.execute("select carry_forward_claim_version(%s)", (target_claim,))
                     self.stats["carried_forward"] += 1
                     return
-            self.derive_and_write(deriver, deriver_id, dv.target(term, subject, conditions),
+            self.derive_and_write(deriver, deriver_id, self.dv.target(term, subject, conditions),
                                   trigger_ref)
             return
 
         kind = self.ref_kind(trigger_ref)
         if reason == "rollout":
-            # Bestand: Auslöser kann eine fortgeschriebene Version sein, die
-            # Gleichwertigkeitsprüfung gilt hier nicht (#22)
+            # Existing data: the trigger can be a carried-forward version,
+            # the equivalence check does not apply here (#22)
             for tgt in deriver.targets(self.conn, kind, trigger_ref):
                 key = (str(deriver_id), tgt)
                 if key in self.rolled_out:
@@ -194,7 +208,7 @@ class Worker:
                              join derivation_runs dr on dr.id = cv.derivation_run_id
                             where c.scope_id = %s and c.term_id = %s and c.subject = %s
                               and c.conditions = %s::jsonb""",
-                        (dv.SCOPE_PUBLIC, tgt.term, tgt.subject, json.dumps(tgt.conditions_dict)))
+                        (self.dv.SCOPE_PUBLIC, tgt.term, tgt.subject, json.dumps(tgt.conditions_dict)))
             return cur.fetchone()
 
     def derive_and_write(self, deriver, deriver_id, tgt, trigger_ref):
@@ -213,23 +227,23 @@ class Worker:
             return
 
         if current is not None and current[2] != "stale" and str(current[5]) == str(deriver_id):
-            # gleicher Ableiter, gleiche Eingaben, gleicher Wert → nichts schreiben.
-            # Anderer Ableiter (nach promote_deriver) schreibt neu, damit die
-            # Herkunft den richtigen Ableiter nennt.
+            # same deriver, same inputs, same value -> write nothing. A different
+            # deriver (after promote_deriver) writes anew so that provenance
+            # names the right deriver.
             cur.execute("select input_fingerprint(%s)", (jsonb(result.inputs),))
             if cur.fetchone()[0] == current[4] and current[3] == result.value:
                 self.stats["unchanged"] += 1
                 return
 
         cur.execute("select record_claim_version(%s, %s, %s, %s, %s, %s, 1, 'deterministic', %s)",
-                    (dv.SCOPE_PUBLIC, tgt.term, tgt.subject, jsonb(tgt.conditions_dict), deriver_id,
+                    (self.dv.SCOPE_PUBLIC, tgt.term, tgt.subject, jsonb(tgt.conditions_dict), deriver_id,
                      jsonb(result.value), jsonb(result.inputs)))
         self.stats["written"] += 1
 
     def retraction_reasons(self, old_version, trigger_ref):
-        """Begründung eines Rückzugs: Nachfolger der bisherigen Eingaben
-        (überholende Beobachtungen, nicht mehr aktuelle Aussageversionen),
-        sonst der Auslöser des Jobs."""
+        """Reasons for a retraction: successors of the previous inputs
+        (superseding observations, no longer current claim versions),
+        otherwise the job's trigger."""
         with self.conn.cursor() as cur:
             cur.execute("""
                 select 'observation', x.id from claim_inputs ci
@@ -252,18 +266,20 @@ def main(argv=None):
     ap.add_argument("--db", default=os.environ.get("LM_DB", "dbname=lm_testbed"))
     ap.add_argument("--worker-id", default=f"w-{os.getpid()}")
     ap.add_argument("--lease", default="5 minutes")
-    ap.add_argument("--until-idle", action="store_true", help="beenden, sobald nichts mehr offen ist")
-    ap.add_argument("--max-jobs", type=int, default=None, help="nach N Jobs hart abbrechen (Absturztest)")
+    ap.add_argument("--domain", choices=sorted(DOMAINS), default="wikidata")
+    ap.add_argument("--until-idle", action="store_true", help="stop as soon as nothing is open")
+    ap.add_argument("--max-jobs", type=int, default=None, help="exit hard after N jobs (crash test)")
     ap.add_argument("--crash-in-job", type=int, default=None,
-                    help="im N-ten Job nach dem Schreiben, vor dem Commit abbrechen (Absturztest)")
+                    help="exit in the N-th job after writing, before commit (crash test)")
     args = ap.parse_args(argv)
 
     import psycopg
 
     with psycopg.connect(args.db) as conn:
-        dv.register(conn)
+        mod = domain_module(args.domain)
+        mod.register(conn)
         conn.commit()
-        w = Worker(conn, args.worker_id, args.lease, args.crash_in_job)
+        w = Worker(conn, args.worker_id, args.lease, args.crash_in_job, mod)
         t0 = time.monotonic()
         if args.until_idle or args.max_jobs or args.crash_in_job:
             w.run_until_idle(args.max_jobs)
@@ -272,7 +288,7 @@ def main(argv=None):
         dt = time.monotonic() - t0
         print(json.dumps({"seconds": round(dt, 2), **w.stats}, sort_keys=True))
         if args.max_jobs is not None and w.stats["jobs"] >= args.max_jobs:
-            os._exit(3)  # Absturz simulieren: kein sauberes Schließen
+            os._exit(3)  # simulate a crash: no clean close
     return 0
 
 
