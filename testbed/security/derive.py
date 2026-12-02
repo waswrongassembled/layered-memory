@@ -17,6 +17,7 @@ Terms:
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -31,7 +32,7 @@ from derivers import (SCOPE_PUBLIC, Deriver, Result, Target, claim_input, obs_in
 SEVERITY_ORDER = {"UNKNOWN": 0, "LOW": 1, "MODERATE": 2, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 BLOCKING = {"HIGH", "CRITICAL", "UNKNOWN"}  # ADR-0023: unknown counts as high
 PREFERRED_LINEAGE = "osv:ghsa"  # carries severity
-ROOTS_FILE = HERE / "roots.json"
+ROOTS_FILE = Path(os.environ.get("LM_SECURITY_ROOTS", HERE / "roots.json"))  # override: multiply.py
 
 
 def roots():
