@@ -116,6 +116,7 @@ make testbed-rollout # rollout of new derivers over existing data (#22)
 make viz           # generate the view and open it in the browser
 make security-fetch  # domain 2: PyPI releases + advisory history (git clones in $LM_DATA_DIR/security/repos)
 make security-replay # domain 2: new DB lm_security, replay day by day + checks
+make security-accept # domain 2: retraction acceptance + OSV API cross-check (final state)
 make test-security   # domain 2 end to end on synthetic data (part of make test)
 # Screenshots for docs/img/: serve $LM_DATA_DIR/viz via `python -m http.server`
 # (file:// is blocked for Playwright), capture sections, stop the server.

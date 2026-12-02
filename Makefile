@@ -4,7 +4,7 @@ TESTBED_DB ?= lm_testbed
 SECURITY_DB ?= lm_security
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security security-fetch security-db security-replay
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security security-fetch security-db security-replay security-accept
 
 test: test-sql test-py test-security
 
@@ -78,3 +78,8 @@ security-db:
 # Domain 2 replay day by day with checks
 security-replay: security-db
 	$(PY) testbed/security/replay.py --db dbname=$(SECURITY_DB)
+
+# M7 acceptance on the replayed DB: retraction changes exactly the claims above it; OSV API cross-check
+security-accept:
+	$(PY) testbed/security/acceptance.py --source $(SECURITY_DB)
+	$(PY) testbed/security/crosscheck.py --db dbname=$(SECURITY_DB)
