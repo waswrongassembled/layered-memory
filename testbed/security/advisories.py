@@ -90,7 +90,7 @@ def history(repo):
                 continue
             out[stem].append((when, None if parts[4] == "D" else parts[3]))
     for v in out.values():
-        v.sort(key=lambda x: x[0])
+        v.sort(key=lambda x: (x[0], x[1] is not None))  # a move in one commit: delete before add
     return out
 
 
@@ -141,7 +141,8 @@ def reduce(record):
 
 def parse(repo, blob):
     text = blob.decode()
-    return yaml.safe_load(text) if repo == "pypa" else json.loads(text)
+    # BaseLoader: every scalar stays a string (safe_load turns version 1.10 into 1.1)
+    return yaml.load(text, Loader=yaml.BaseLoader) if repo == "pypa" else json.loads(text)
 
 
 def versions_to_emit(versions):
@@ -174,9 +175,19 @@ def main():
         oids = [o for v in emit.values() for _, o in v if o]
         fetched = fetch_blobs(repo, oids) if repo == "ghsa" else 0
         blobs = read_blobs(repo, oids)
-        kept = 0
+        kept = unparsable = 0
         for adv_id, versions in emit.items():
-            recs = [(t, reduce(parse(repo, blobs[o])) if o else None) for t, o in versions]
+            recs = []
+            for t, o in versions:
+                if o is None:
+                    recs.append((t, None))
+                    continue
+                try:
+                    rec = parse(repo, blobs[o])
+                    recs.append((t, reduce(rec)))
+                except (ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError):
+                    unparsable += 1  # broken or non-OSV file version: skipped, counted
+
             touched = {a["package"] for _, r in recs if r for a in r["affected"]}
             if not touched & packages:
                 continue
@@ -186,7 +197,8 @@ def main():
                              "committed_at": t, "change": "deleted" if r is None else "state",
                              "record": r})
         stats[repo] = {"advisories_in_repo": len(hist), "advisories_kept": kept,
-                       "blobs": len(set(oids)), "blobs_fetched": fetched}
+                       "blobs": len(set(oids)), "blobs_fetched": fetched,
+                       "unparsable_versions": unparsable}
     rows.sort(key=lambda r: (r["committed_at"], r["source"], r["advisory"]))
     with open(sec_dir() / "advisories.jsonl", "w") as fh:
         for r in rows:

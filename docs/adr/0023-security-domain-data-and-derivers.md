@@ -54,7 +54,10 @@ is a known simplification for weakness 3 and is reported, not corrected.
 3.12, Linux x86_64, no extras; each requirement resolved on its own to the
 newest *known* release (= present in L0) that matches and admits Python
 3.12; final releases before pre-releases. Because "known" is defined by
-L0, the replay needs no time parameter. Deviations from pip (no global
+L0, the replay needs no time parameter. **Assumption:** `requires_dist`
+null in the PyPI JSON means no declared dependencies (1,151 of 5,074
+releases, mostly packages without dependencies such as uv, ruff, numpy,
+certifi); a release whose metadata PyPI lacks looks the same. Deviations from pip (no global
 backtracking, yanked releases ignored) are documented, not rebuilt.
 
 **Vulnerability identity.** Group key per advisory: smallest CVE id among

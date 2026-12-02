@@ -1,0 +1,7 @@
+step,to,observations,releases,advisories,retractions,jobs,max_depth,ms,computed,written,carried_forward,unchanged,skipped_equivalent_trigger,retracted,nothing,failed,batched_duplicate,claims_current,checked,loss_free,diffs,provenance,ungrounded
+1,2024-12-02,623,212,411,0,1704,5,1853,1627,690,52,258,164,0,679,0,0,618,True,True,0,True,0
+2,2024-12-03,8,6,2,0,87,4,99,53,33,15,10,28,0,10,0,0,630,True,True,0,True,0
+3,2024-12-04,16,16,0,0,205,4,223,119,85,28,27,68,0,7,0,0,662,True,True,0,True,0
+4,2024-12-05,8,8,0,0,301,5,332,94,73,81,18,146,0,3,0,0,678,True,True,0,True,0
+5,2024-12-06,8,8,0,0,241,4,310,132,88,41,29,112,0,15,0,0,694,True,True,0,True,0
+6,2024-12-07,6,5,1,0,96,2,142,60,44,10,12,40,0,4,0,0,704,True,True,0,True,0

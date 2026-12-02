@@ -101,7 +101,7 @@ class Resolved(unittest.TestCase):
         self.assertEqual(r.value, {"deps": {"urllib3": {"spec": "<3,>=1.21", "version": "2.2.3"}}})
         self.assertEqual([i["id"] for i in r.inputs], ["r", "u2"])
         r = sd.compute_resolved(sd.target("pkg.resolved", "x@1"), obs("r", {"requires_dist": None}), {})
-        self.assertEqual(r.value["metadata"], "missing")
+        self.assertEqual(r.value, {"deps": {}})
 
 
 class Vulnerable(unittest.TestCase):

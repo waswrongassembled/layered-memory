@@ -153,9 +153,8 @@ def compute_resolved(tgt, release, available):
     requirements' packages."""
     if release is None:
         return None
-    reqs = release["payload"].get("requires_dist")
-    if reqs is None:
-        return Result({"deps": {}, "metadata": "missing"}, [obs_input(release["id"])])
+    # PyPI reports no Requires-Dist as null: no declared dependencies (ADR-0023, assumption)
+    reqs = release["payload"].get("requires_dist") or []
     deps, inputs = {}, [obs_input(release["id"])]
     for dep, spec in sorted(resolve.applicable_requirements(reqs).items()):
         known = available.get(dep, {})
