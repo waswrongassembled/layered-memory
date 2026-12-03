@@ -4,8 +4,9 @@
 The OSV API only serves the current state, so this compares only the end of
 the replay. For a random sample of release versions (seeded), it asks
 `POST https://api.osv.dev/v1/query` for the vulnerabilities of that version
-and compares the vulnerability groups with the current `pkg.affected`
-claims. Expected differences, reported separately:
+and compares it with the current `pkg.affected` claims. A group matches an
+OSV entry if they share an id or alias (OSV merges aliases from sources we
+do not read). Expected differences, reported separately:
   - MAL-* (malicious packages) are not in our sources;
   - advisories changed after the window end (2026-12-01).
 Responses are cached in $LM_DATA_DIR/security/osv-api/.
@@ -86,13 +87,20 @@ def main(argv=None):
                             where c.term_id = 'pkg.affected' and c.subject = %s
                               and cv.status in ('active','contested')""", (n,))
             ours = {r[0] for r in cur.fetchall()}
-            api = query(session, package, version, cache)
-            theirs = {derive.group_of({"id": v["id"], "aliases": v["aliases"]})
-                      for v in api if not v["id"].startswith("MAL-")}
-            late = {derive.group_of({"id": v["id"], "aliases": v["aliases"]})
-                    for v in api if (v.get("modified") or "") >= "2026-12-01"}
-            only_ours, only_theirs = ours - theirs, theirs - ours
-            explained = only_theirs <= late and only_ours <= late
+            # our group -> all ids and aliases of its advisories (alias closure)
+            advs = derive.advisories_for(conn, package)
+            label = derive.alias_groups(advs)
+            ids = {g: set() for g in ours}
+            for a in advs:
+                if label[a["id"]] in ids:
+                    ids[label[a["id"]]].update(derive.record_ids(a["payload"]["record"]))
+            # OSV merges aliases from further sources: same vulnerability if any id is shared
+            api = [v for v in query(session, package, version, cache) if not v["id"].startswith("MAL-")]
+            osv_ids = [(v, {v["id"], *v["aliases"]}) for v in api]
+            only_ours = {g for g in ours if not any(ids[g] & s for _, s in osv_ids)}
+            only_theirs = {v["id"] for v, s in osv_ids if not any(s & x for x in ids.values())}
+            late = {v["id"] for v in api if (v.get("modified") or "") >= "2026-12-01"}
+            explained = only_theirs <= late and not only_ours
             if not only_ours and not only_theirs:
                 agree += 1
             else:

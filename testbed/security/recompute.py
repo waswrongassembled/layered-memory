@@ -102,9 +102,9 @@ def compute_all(conn):
     # L1 affected
     affected = defaultdict(list)
     for package, advs in advisories.items():
-        groups = defaultdict(list)
+        groups, label = defaultdict(list), sd.alias_groups(advs)
         for a in advs:
-            groups[a["payload"]["group"]].append(a)
+            groups[label[a["id"]]].append(a)
         for ver in known.get(package, {}):
             n = sd.node(package, ver)
             for g, members in groups.items():

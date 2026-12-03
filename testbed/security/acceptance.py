@@ -70,10 +70,15 @@ def main(argv=None):
         before = snapshot(cur)
         reached = {s for (t, s, c), v in before.items()
                    if t == "pkg.vulnerable" and group in json.loads(v)["vulns"]}
-        cur.execute("""select id, lineage_key, payload from observations o where term_id = 'vuln.advisory'
-                         and kind = 'source' and payload->>'group' = %s and observation_is_current(o.id)""",
-                    (group,))
-        advisories = cur.fetchall()
+        # every current advisory that belongs to the alias group in some package
+        cur.execute("""select id, lineage_key, observed_at, payload from observations o
+                        where term_id = 'vuln.advisory' and kind = 'source' and observation_is_current(o.id)""")
+        rows = [{"id": str(i), "lineage_key": lk, "observed_at": at, "payload": p} for i, lk, at, p in cur.fetchall()]
+        chosen = set()
+        for package in {pk for r in rows for pk in r["payload"]["packages"]}:
+            advs = [r for r in rows if package in r["payload"]["packages"]]
+            chosen |= {i for i, g in derive.alias_groups(advs).items() if g == group}
+        advisories = [(r["id"], r["lineage_key"], r["payload"]) for r in rows if r["id"] in chosen]
         for oid, lineage, payload in advisories:
             cur.execute("""insert into observations (id, scope_id, kind, term_id, payload, conditions, lineage_key,
                                                      observed_at, recorded_by, supersedes_observation_id)

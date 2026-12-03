@@ -6,6 +6,9 @@ Advisories on base: GHSA (HIGH, < 2.0) and PYSEC for the same CVE with a
 wider range (< 2.1) -> contested for base 2.0; later the GHSA entry is
 withdrawn, and base 2.1 is released.
 
+A GHSA entry on `other` without aliases is later linked to a CVE by a
+PyPA entry: the two groups merge into one.
+
 Checks: every replay step loss-free with provenance; vulnerability paths
 through the cycle; the withdrawn advisory removes exactly the claims it
 supported; safe_upgrade for the root `app`.
@@ -39,10 +42,10 @@ RELEASES = [  # package, version, uploaded, requires_dist
 ]
 
 
-def adv(source, ident, at, ranges, severity=None, withdrawn=None):
-    rec = {"id": ident, "aliases": ["CVE-2024-0001"], "published": at, "modified": at,
+def adv(source, ident, at, ranges, severity=None, withdrawn=None, aliases=("CVE-2024-0001",), package="base"):
+    rec = {"id": ident, "aliases": list(aliases), "published": at, "modified": at,
            "withdrawn": withdrawn, "severity": severity, "cvss": [],
-           "affected": [{"package": "base", "versions": [],
+           "affected": [{"package": package, "versions": [],
                          "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": ranges}]}]}]}
     return {"source": source, "lineage": f"osv:{source}", "advisory": ident, "committed_at": at,
             "change": "state", "record": rec}
@@ -52,6 +55,10 @@ ADVISORIES = [
     adv("ghsa", "GHSA-aaaa-bbbb-cccc", "2024-11-01T00:00:00Z", "2.0", "HIGH"),
     adv("pypa", "PYSEC-2024-1", "2024-12-03T00:00:00Z", "2.1"),
     adv("ghsa", "GHSA-aaaa-bbbb-cccc", "2024-12-07T00:00:00Z", "2.0", "HIGH", withdrawn="2024-12-07T00:00:00Z"),
+    # alias closure: GHSA without alias, later a PyPA entry links it to a CVE -> one group
+    adv("ghsa", "GHSA-zzzz-yyyy-xxxx", "2024-11-02T00:00:00Z", "9", "LOW", aliases=(), package="other"),
+    adv("pypa", "PYSEC-2024-2", "2024-12-04T00:00:00Z", "9", aliases=("CVE-2024-0002", "GHSA-zzzz-yyyy-xxxx"),
+        package="other"),
 ]
 
 
@@ -106,6 +113,15 @@ def main():
             o = claim("pkg.vulnerable", "other@1.0")[0]
             assert o["vulns"]["CVE-2024-0001"]["path"] == ["other@1.0", "base@1.0"], o
             assert o["vulns"]["CVE-2024-0001"]["severity"] == "UNKNOWN", o
+            assert set(o["vulns"]) == {"CVE-2024-0001", "CVE-2024-0002"}, o
+            # merged alias group: one claim under the CVE, the GHSA-only claim retracted
+            m = claim("pkg.affected", "other@1.0", '{"vuln": "CVE-2024-0002"}')
+            assert m is not None and m[0]["advisories"] == ["GHSA-zzzz-yyyy-xxxx", "PYSEC-2024-2"], m
+            assert claim("pkg.affected", "other@1.0", '{"vuln": "GHSA-zzzz-yyyy-xxxx"}') is None
+            cur.execute("""select count(*) from claims c join claim_versions cv on cv.claim_id = c.id
+                            where c.subject = 'other@1.0' and c.conditions = '{"vuln": "GHSA-zzzz-yyyy-xxxx"}'
+                              and cv.status = 'retracted'""")
+            assert cur.fetchone()[0] == 1, "GHSA-only group was not retracted"
             a = claim("pkg.affected", "base@2.0", '{"vuln": "CVE-2024-0001"}')
             assert a is not None and a[0]["advisories"] == ["PYSEC-2024-1"], a
             # base 2.1 makes every app version clean again; before that an upgrade was needed

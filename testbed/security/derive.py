@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -67,6 +68,42 @@ def group_of(record):
         if hits:
             return hits[0]
     return record["id"]
+
+
+def record_ids(record):
+    return [record["id"], *record.get("aliases", [])]
+
+
+def alias_groups(advisories):
+    """Advisory observations of one package -> {observation id: group}.
+
+    Advisories linked through their ids or aliases form one group (alias
+    closure, ADR-0023 amendment): GHSA and PyPA do not always list each
+    other, so the group of a single record can split one vulnerability in
+    two. The label is group_of over all ids of the connected component.
+    Computed from the current advisories at derivation time, so a link that
+    appears later merges groups from then on."""
+    parent = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a in advisories:
+        ids = record_ids(a["payload"]["record"])
+        for i in ids[1:]:
+            ra, rb = find(ids[0]), find(i)
+            if ra != rb:
+                parent[max(ra, rb)] = min(ra, rb)
+        find(ids[0])
+    members = defaultdict(set)
+    for x in list(parent):
+        members[find(x)].add(x)
+    label = {root: group_of({"id": min(ids), "aliases": sorted(ids)}) for root, ids in members.items()}
+    return {a["id"]: label[find(a["payload"]["record"]["id"])] for a in advisories}
 
 
 def in_ranges(version, ranges):
@@ -294,16 +331,17 @@ def known_versions(conn, package):
 
 
 def advisories_for(conn, package, group=None):
-    sql = """select id, lineage_key, observed_at, payload from observations o
-              where term_id = 'vuln.advisory' and kind = 'source'
-                and payload->'packages' ? %s and observation_is_current(o.id)"""
-    args = [package]
-    if group is not None:
-        sql += " and payload->>'group' = %s"
-        args.append(group)
+    """Current advisories that mention the package; with group, only those
+    of that alias group (alias_groups)."""
     with conn.cursor() as cur:
-        cur.execute(sql, args)
-        return _obs_rows(cur)
+        cur.execute("""select id, lineage_key, observed_at, payload from observations o
+                        where term_id = 'vuln.advisory' and kind = 'source'
+                          and payload->'packages' ? %s and observation_is_current(o.id)""", (package,))
+        rows = _obs_rows(cur)
+    if group is None:
+        return rows
+    groups = alias_groups(rows)
+    return [a for a in rows if groups[a["id"]] == group]
 
 
 def current_claim(conn, term, subject):
@@ -377,17 +415,27 @@ class Affected(Deriver):
     def targets(self, conn, event_kind, ref_id):
         term, payload, prev = _observation(conn, ref_id)
         if term == "pkg.release":
-            groups = sorted({a["payload"]["group"] for a in advisories_for(conn, payload["package"])})
+            groups = sorted(set(alias_groups(advisories_for(conn, payload["package"])).values()))
             return [target("pkg.affected", payload["entity"], {"vuln": g}) for g in groups]
-        packages, groups = set(), set()
+        # An advisory change can merge or split alias groups. Every old or
+        # new label is an id of the changed record or of a component it is
+        # linked to now, so these candidates cover all groups that can change
+        # (a candidate that is no label gives no claim).
+        packages, touched = set(), set()
         for p in (payload, prev):
             if p:
                 packages.update(p.get("packages", []))
-                groups.add(p["group"])
+                if p.get("record"):
+                    touched.update(record_ids(p["record"]))
         out = []
         for package in sorted(packages):
+            advs = advisories_for(conn, package)
+            groups = alias_groups(advs)
+            linked = {groups[a["id"]] for a in advs if touched & set(record_ids(a["payload"]["record"]))}
+            ids = {i for a in advs if groups[a["id"]] in linked for i in record_ids(a["payload"]["record"])}
+            candidates = sorted(touched | ids | linked)
             for ver in sorted(known_versions(conn, package)):
-                out += [target("pkg.affected", node(package, ver), {"vuln": g}) for g in sorted(groups)]
+                out += [target("pkg.affected", node(package, ver), {"vuln": g}) for g in candidates]
         return out
 
     def gather(self, conn, tgt):

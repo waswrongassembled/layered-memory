@@ -62,6 +62,15 @@ class Ranges(unittest.TestCase):
         self.assertEqual(sd.group_of({"id": "PYSEC-1", "aliases": ["GHSA-b"]}), "GHSA-b")
         self.assertEqual(sd.group_of({"id": "PYSEC-1", "aliases": []}), "PYSEC-1")
 
+    def test_alias_closure(self):
+        # GHSA lists no alias, PyPA links it to the CVE: one group, not two
+        g = adv("GHSA-p", "osv:ghsa", [])
+        p = adv("PYSEC-2", "osv:pypa", [], aliases=["CVE-2025-9", "GHSA-p"])
+        o = adv("PYSEC-3", "osv:pypa", [])
+        self.assertEqual(sd.alias_groups([g, p, o]), {"GHSA-p": "CVE-2025-9", "PYSEC-2": "CVE-2025-9",
+                                                     "PYSEC-3": "PYSEC-3"})
+        self.assertEqual(sd.alias_groups([g, o]), {"GHSA-p": "GHSA-p", "PYSEC-3": "PYSEC-3"})
+
 
 class Affected(unittest.TestCase):
     rel = obs("r", {"entity": "req@2.0"})
