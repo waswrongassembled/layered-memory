@@ -30,6 +30,7 @@ import subprocess
 import sys
 import zipfile
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -73,6 +74,10 @@ def osv_pypi_ids():
         return {Path(n).stem for n in z.namelist()}
 
 
+def utc(stamp):
+    return datetime.fromisoformat(stamp).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def history(repo):
     """→ {advisory id: [(commit time, blob oid or None for deleted)]} oldest first."""
     raw = git(repo, "log", "--raw", "--no-abbrev", "--no-renames", "--format=C %H %cI",
@@ -81,7 +86,8 @@ def history(repo):
     when = None
     for line in raw.splitlines():
         if line.startswith("C "):
-            when = line.split()[2]
+            # commit times carry the committer's offset; compare in UTC
+            when = utc(line.split()[2])
         elif line.startswith(":"):
             meta, path = line.split("\t", 1)
             parts = meta.split()
