@@ -344,6 +344,16 @@ def advisories_for(conn, package, group=None):
     return [a for a in rows if groups[a["id"]] == group]
 
 
+def claimed_groups(conn, subjects):
+    """Groups with a current pkg.affected claim on any of the subjects."""
+    with conn.cursor() as cur:
+        cur.execute("""select distinct c.conditions->>'vuln' from claims c
+                         join claim_versions cv on cv.claim_id = c.id
+                        where c.term_id = 'pkg.affected' and c.subject = any(%s)
+                          and cv.status in ('active','contested','stale')""", (subjects,))
+        return {r[0] for r in cur.fetchall()}
+
+
 def current_claim(conn, term, subject):
     with conn.cursor() as cur:
         cur.execute(f"""select cv.id::text, cv.value from claims c join claim_versions cv on cv.claim_id = c.id
@@ -367,21 +377,26 @@ def dependents(conn, package, version=None):
 
 def resolved_closure(conn, subject):
     """{node: {"id", "deps": [node]}} for everything reachable from subject
-    over current resolved claims (one recursive query)."""
+    over current resolved claims (one recursive query, index lookups per
+    node)."""
     with conn.cursor() as cur:
         cur.execute(f"""
-            with recursive walk(subject) as (
-                select %s::text
-                union
-                select (d.key || '@' || (d.value->>'version'))
-                  from walk w
-                  join claims c on c.term_id = 'pkg.resolved' and c.subject = w.subject
+            with recursive walk(subject, cv_id, value) as (
+                select c.subject, cv.id, cv.value
+                  from claims c
                   join claim_versions cv on cv.claim_id = c.id and cv.status in {CURRENT}
-                  cross join lateral jsonb_each(cv.value->'deps') d
+                 where c.term_id = 'pkg.resolved' and c.subject = %s
+                union
+                select c.subject, cv.id, cv.value
+                  from walk w
+                  cross join lateral jsonb_each(w.value->'deps') d
+                  join claims c on c.term_id = 'pkg.resolved'
+                                and c.subject = d.key || '@' || (d.value->>'version')
+                  join claim_versions cv on cv.claim_id = c.id and cv.status in {CURRENT}
                  where d.value->>'version' is not null)
-            select w.subject, cv.id::text, cv.value from walk w
-              join claims c on c.term_id = 'pkg.resolved' and c.subject = w.subject
-              join claim_versions cv on cv.claim_id = c.id and cv.status in {CURRENT}""", (subject,))
+            -- carries the claim along: a final join to claims would be
+            -- planned for the CTE's misestimate (hash join over all claims)
+            select subject, cv_id::text, value from walk""", (subject,))
         out = {}
         for s, cvid, value in cur.fetchall():
             out[s] = {"id": cvid, "deps": [node(d, x["version"]) for d, x in sorted(value["deps"].items())
@@ -419,8 +434,8 @@ class Affected(Deriver):
             return [target("pkg.affected", payload["entity"], {"vuln": g}) for g in groups]
         # An advisory change can merge or split alias groups. Every old or
         # new label is an id of the changed record or of a component it is
-        # linked to now, so these candidates cover all groups that can change
-        # (a candidate that is no label gives no claim).
+        # linked to now. Of these candidates only current labels and labels
+        # with a current claim can change a claim.
         packages, touched = set(), set()
         for p in (payload, prev):
             if p:
@@ -433,8 +448,10 @@ class Affected(Deriver):
             groups = alias_groups(advs)
             linked = {groups[a["id"]] for a in advs if touched & set(record_ids(a["payload"]["record"]))}
             ids = {i for a in advs if groups[a["id"]] in linked for i in record_ids(a["payload"]["record"])}
-            candidates = sorted(touched | ids | linked)
-            for ver in sorted(known_versions(conn, package)):
+            versions = sorted(known_versions(conn, package))
+            relevant = set(groups.values()) | claimed_groups(conn, [node(package, v) for v in versions])
+            candidates = sorted((touched | ids | linked) & relevant)
+            for ver in versions:
                 out += [target("pkg.affected", node(package, ver), {"vuln": g}) for g in candidates]
         return out
 

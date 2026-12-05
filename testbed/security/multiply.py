@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Domain 2 bottleneck measurement: multiply the data set k-fold (roadmap M7).
 
-Copy i (1..k-1) renames every package of the data set to `<name>--x<i>`
+Copy i (1..k-1) renames every package of the data set to `<name>-x<i>`
 (requirements are rewritten, packages outside the set stay shared) and
-every advisory to `<id>--x<i>` with suffixed aliases, so copies have their
+every advisory to `<id>-x<i>` with suffixed aliases, so copies have their
 own vulnerability groups. Copy 0 is the original. The copies are
 independent graphs with the same shape and timing, so per-step work grows
 k-fold while the change pattern stays real.
@@ -32,7 +32,8 @@ import resolve  # noqa: E402
 
 
 def suffix(name, i):
-    return name if i == 0 else f"{name}--x{i}"
+    # must survive name canonicalization (PEP 503 folds "--" into "-")
+    return name if i == 0 else f"{name}-x{i}"
 
 
 def rename_requirement(line, names, i):
@@ -74,6 +75,9 @@ def main(k):
         for r in rows:
             fh.write(json.dumps(r, sort_keys=True) + "\n")
     (dst / "roots.json").write_text(json.dumps({"packages": [suffix(p, i) for i in range(k) for p in roots]}))
+    copies = {suffix(n, i) for i in range(k) for n in names}
+    assert len(copies) == len(names) * k, "copy names collide"
+    assert all(resolve.canonical(c) == c for c in copies), "copy names are not canonical"
     print(json.dumps({"k": k, "releases": len(releases) * k, "advisory_rows": len(rows), "dir": str(dst.parent)}))
 
 
