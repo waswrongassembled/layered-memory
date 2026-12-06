@@ -115,16 +115,42 @@ The view is a single local HTML file generated from the database
 (`make viz`, source [`testbed/viz.py`](testbed/viz.py)). All screenshots:
 [`docs/img/testbed-wikidata/`](docs/img/testbed-wikidata/README.md).
 
-### Domain 2: software security (OSV) – planned (M7)
+### Domain 2: software security (PyPI + OSV) – done (M7)
+
+Two years (2024-12-02 to 2026-12-01) of PyPI releases for the 200 most
+downloaded packages and their dependency closure, plus the full git
+history of the PyPA and GitHub advisory databases, replayed day by day:
+7,511 observations, about one million jobs. Four derivers build claims up
+to six layers deep: which versions an advisory affects, how each release
+resolves its dependencies, which vulnerabilities a release reaches
+through them, and the smallest safe upgrade per package
+([ADR-0023](docs/adr/0023-security-domain-data-and-derivers.md)).
+
+Results ([`testbed/results/bottlenecks.md`](testbed/results/bottlenecks.md),
+[`docs/journal.md`](docs/journal.md)):
+
+- All 730 days **identical to a full recomputation**, every claim grounded.
+- Retracting a vulnerability changes exactly the 200 `pkg.vulnerable`
+  claims above it; 195 of 195 sampled vulnerability groups match the
+  OSV API.
+- 276 `pkg.affected` claims are contested: PyPA and GitHub disagree on
+  the affected version range.
+- **Does Postgres hold?** With the data copied 100-fold (6.7 million
+  edges, 2.8 million jobs) the cost per job stays at 1.9 ms, the same as
+  with the original data; provenance and invalidation queries take 1–2 ms
+  median. Getting there took five query-plan and vacuum fixes in the core
+  ([ADR-0024](docs/adr/0024-bounded-queue-and-invalidation-cost.md));
+  no graph database needed ([ADR-0025](docs/adr/0025-e3-postgres-holds-exit-order.md)).
 
 ### Domain 3: science with retractions (OpenAlex + Retraction Watch) – planned (M8)
 
 ## Status
 
-As of 2026-12-01: milestones M0–M6 done (core schema, Wikidata testbed,
+As of 2026-12-06: milestones M0–M7 done (core schema, Wikidata testbed,
 replay, MCP server with read sets, fault scenarios, value contracts,
-decision rules, gating, rollout, erasure, cascade ablation). Next: domain 2
-(OSV). See [`docs/roadmap.md`](docs/roadmap.md).
+decision rules, gating, rollout, erasure, cascade ablation, security
+domain with bottleneck measurement). Next: domain 3 (science with
+retractions). See [`docs/roadmap.md`](docs/roadmap.md).
 
 **Does the cascade help answers?** (M6, [ADR-0021](docs/adr/0021-cascade-ablation-design.md),
 100 real changes, Haiku 5.5): if a derived claim is served without its

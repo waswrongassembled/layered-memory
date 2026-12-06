@@ -452,3 +452,61 @@ A6 (status history) is not part of M0.
   - Limits: one domain with depth ≤ 2, small model plus a 20-item
     cross-check, one run, temperature not controlled, harness context that
     Claude Code adds (constant across arms).
+
+## 2026-12-02 to 2026-12-06 – M7: security domain (PyPI + OSV), E3
+
+**Data** (ADR-0023, open questions #25, #26). OSV serves no history, so
+the advisory history comes from the git repositories OSV imports from
+(PyPA, GitHub reviewed); releases from the PyPI JSON API for the top 200
+packages plus their resolver closure; 2024-12-02 to 2026-12-01 day by
+day. Final L0: 7,511 observations, 333 of them retractions. Data fixes on
+the way: YAML scalars kept as strings, file moves within one commit,
+`requires_dist` null as no dependencies (marked as assumption), commit
+times compared in UTC (195 deleted advisories had stayed alive).
+
+**Derivers**: `pkg.affected` (L1), `pkg.resolved` (L1), `pkg.vulnerable`
+(L2+, recursive over the dependency graph, cycles expanded inline),
+`pkg.safe_upgrade` (L3). Final state: 9,629 `pkg.affected` (276
+contested between PyPA and GHSA), 5,074 `pkg.resolved`, 5,074
+`pkg.vulnerable`, 199 `pkg.safe_upgrade`; claim depth up to 6.
+
+**Vulnerability identity**: the OSV cross-check first disagreed in 20 of
+197 groups. Causes: the UTC sort bug, groups split when only one source
+lists the other's id, aliases OSV adds from sources not read here. Fixed
+by the alias closure at derivation time (user decision, #26) and an
+alias-aware cross-check: 195 of 195 agree.
+
+**Acceptance** (`make security-accept`): retracting the group
+`GHSA-hq85-5cpj-mr62` (two advisories) removes 200 `pkg.affected` and
+changes exactly the 200 `pkg.vulnerable` above them, loss-free.
+
+**Replay**: all 730 days loss-free against the full recomputation, every
+claim grounded, no failed job; 1.04 million jobs, 0.70 h compute
+(`security-run-2026-12-06.csv`). Batching (weakness 8, `--batch`)
+measured before the later fixes: 1.2× faster in total (ADR-0024).
+
+**Bottleneck measurement, E3** (`testbed/results/bottlenecks.md`,
+ADR-0024, ADR-0025). The cost per job rose with the history and with the
+graph size. Five causes, all in the core or in one deriver query, each
+found from a rising ms/job, located with `EXPLAIN (ANALYZE)` and confirmed
+by a rerun with the same result: invalidation plan after a recursive CTE
+(019), dead entries in the queue indexes (020), `claim_jobs` sorting the
+whole queue (021), the resolved closure joining after the recursion
+(deriver), `NOT IN` over the grounded set past `work_mem` (022). After
+the fixes: 1.98 / 1.85 / 1.92 ms per job at 1× / 10× / 100× (2.8 million
+jobs, 6.7 million edges); `provenance()` and `invalidate_dependents()`
+1–2 ms median at every size. E3: Postgres holds; exit order AGE as read
+index → Datalog only when recomputation volume is the bottleneck
+(ADR-0025).
+
+Process notes: a first claim that 019 had fixed the slowdown was wrong
+(the main cause was queue bloat, 020); a 10× measurement was discarded
+because PEP 503 canonicalisation folded the copy suffix `--x` away and
+the copies had no dependency edges (`multiply.py` now uses `-x<i>`); the
+first 100× rerun was stopped after 22 h when the daily provenance check
+turned out to scan quadratically (022).
+
+Open: `release_if_settled` 6.8 s per call at 100× (not analysed);
+weakness 3 (lineage independence of PyPA and GHSA) reported, not
+corrected; batching not remeasured with all fixes; domain 1 run times
+predate 019–022.

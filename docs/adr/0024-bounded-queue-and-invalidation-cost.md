@@ -1,7 +1,8 @@
 # ADR-0024: Cost per job independent of the history
 
 Status: accepted (2026-12-03, roadmap M7). Amends ADR-0003 (event-driven dependency graph)
-in operation, not in semantics.
+in operation, not in semantics. Amended 2026-12-06: schema/021, schema/022
+and the resolved closure (see "Amendment 2026-12-06").
 
 ## Context
 Domain 2 (ADR-0023) replays 730 days with about 1 million jobs. In the
@@ -62,3 +63,36 @@ later days have deeper and wider `pkg.vulnerable` closures.
   maintenance; autovacuum per table does the same without code.
 - A graph database or message queue (CLAUDE.md, decisions made): the cause
   was a query plan and vacuum thresholds, not the data model.
+
+## Amendment 2026-12-06: 100-fold graph
+The bottleneck measurement (`testbed/results/bottlenecks.md`) copied the
+first 120 days of domain 2 10 and 100 times. Before this amendment the
+cost per job grew from 2.1 ms (1×) to 8.0 ms (100×), the heaviest day
+took 46 minutes. Three more causes of the same kind:
+
+3. `claim_jobs` (schema/009) selected queued *or* expired running jobs
+   ordered by depth. The OR cannot use an ordered index: every call read
+   and sorted the whole queue, 13–17 ms per call at 50,000 queued jobs.
+   **schema/021:** two ordered scans, first expired leases, then the
+   queue, over a covering partial index `(depth, id) include
+   (target_claim_id)`; 0.4 ms per call.
+4. `resolved_closure` in the domain 2 deriver repeated the pattern of
+   cause 1: a join after the recursive CTE read every `pkg.resolved`
+   claim. Now the claim is carried through the recursion; 9.2 ms →
+   0.29 ms per call (`testbed/security/derive.py`, no schema change).
+5. `ungrounded_claim_versions` (provenance check, schema/006) ended with
+   `NOT IN` over the grounded set. Postgres hashes it only if the set fits
+   into `work_mem`; at 100× it did not, one call took more than 30
+   minutes. **schema/022:** `NOT EXISTS`, planned as a hash anti join;
+   7 s, same result.
+
+Result: 1.98 / 1.85 / 1.92 ms per job at 1× / 10× / 100×, every check
+loss-free; full 730-day replay 0.70 h compute instead of 0.96 h
+(`testbed/results/security-scale-x*-120d.csv`,
+`security-run-2026-12-06.csv`).
+
+Rule for new SQL in the core: after a recursive CTE, carry the needed
+columns through the recursion or look up by primary key; no plain join
+on the recursive result. No `NOT IN (subquery)` over sets that grow with
+the history.
+

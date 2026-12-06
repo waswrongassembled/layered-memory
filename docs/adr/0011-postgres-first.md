@@ -14,5 +14,6 @@ but uncritical for a pilot.
 
 ## Exit points
 - Outbox → queue via logical replication.
-- Large graph → Datalog engine with incremental materialisation.
+- Large graph → Datalog engine with incremental materialisation; order of
+  the exit steps and the measurement criterion: ADR-0025 (2026-12-06).
 - Exchange format to the outside → nanopublications (export, not storage).

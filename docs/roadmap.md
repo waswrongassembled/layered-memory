@@ -6,10 +6,12 @@ across the three test domains. Basis: `docs/testbed-plan.md`,
 deliberately absent; they can only be made reliably after M1 (scope of
 Wikidata) and M3 (runtime per step).
 
-**Status 2026-12-01:** M0–M6 complete (evidence in `docs/journal.md`,
-measurement data in `testbed/results/`). Next: M7 (domain OSV). M6 result:
-the cascade's answer benefit is where the basis is not delivered with the
-claim (ADR-0021).
+**Status 2026-12-06:** M0–M7 complete (evidence in `docs/journal.md`,
+measurement data in `testbed/results/`). Next: M8 (science domain). M6
+result: the cascade's answer benefit is where the basis is not delivered
+with the claim (ADR-0021). E3 result: Postgres holds up to the 100-fold
+domain 2 graph, cost per job flat at 1.9 ms (ADR-0025,
+`testbed/results/bottlenecks.md`).
 
 Each milestone ends with a green `scripts/test.sh`, an entry in
 `docs/journal.md` and, where a decision was made, an ADR.
@@ -173,6 +175,10 @@ for recursive search or (only after that) Datalog/incremental
 materialisation. Order per review B1 as an ADR.
 
 Dependencies: M6 (E2 not negative), M0.
+
+**Done 2026-12-06.** 730 days loss-free, retraction acceptance and OSV
+cross-check (195/195) green; batching measured (ADR-0024); E3: Postgres
+holds, exit order in ADR-0025.
 
 ### M8 – Science domain (OpenAlex + Retraction Watch)
 
