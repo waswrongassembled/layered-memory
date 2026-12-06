@@ -20,6 +20,7 @@
 6. **Cost of invalidation:** At what graph size is the recursive CTE no
    longer enough? Measure before introducing a Datalog engine.
     → **Status 2026-12-01:** open, will be answered by the bottleneck measurement (domain 1: max. depth 3, no bottleneck in the CTE; synthetic multiplication still pending).
+    → **Decided 2026-12-06 (E3, ADR-0025):** not reached up to 6.7 million edges (domain 2, 100-fold); `provenance()` and `invalidate_dependents()` follow the result size, not the graph size. Exit order and criterion in ADR-0025; `testbed/results/bottlenecks.md`.
 7. **Confidence calibration:** Against which validation data are model
    derivers calibrated?
     → **Decided 2026-12-01:** Retraction Watch as the validation set for the model deriver in domain 3; calibration via reliability diagram, to be fixed before M8.
@@ -246,3 +247,10 @@
     git, ecosystem PyPI, top 200 + closure over two years day by day,
     fixed environment without extras. ADR-0023. Consequence: the
     cross-check against the OSV API is only possible for the final state.
+26. **Vulnerability identity across sources (M7, 2026-12-03):** the OSV
+    cross-check showed one vulnerability in two groups when only one
+    source lists the other's id (GHSA without aliases, PYSEC with CVE and
+    GHSA). Options: (a) alias closure computed by the deriver from the
+    current advisories, (b) keep the group per record, document double
+    counting.
+    → **Decided 2026-12-03:** (a). ADR-0023 amendment.

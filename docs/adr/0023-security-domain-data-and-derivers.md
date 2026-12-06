@@ -2,6 +2,8 @@
 
 Status: accepted (2026-12-02, roadmap M7). Decisions on history source,
 ecosystem, scope and resolution taken with the user on 2026-12-02.
+Amended 2026-12-03: vulnerability groups as alias closure (user decision),
+commit times in UTC (see "Amendment 2026-12-03").
 
 ## Context
 The testbed plan (domain "software security") assumed that OSV exports
@@ -63,7 +65,7 @@ backtracking, yanked releases ignored) are documented, not rebuilt.
 **Vulnerability identity.** Group key per advisory: smallest CVE id among
 id and aliases, else smallest GHSA id, else the id itself. PYSEC and GHSA
 entries for the same CVE fall into one group, so the two lineages meet on
-one claim.
+one claim. *Amended 2026-12-03:* the group is the alias closure, see below.
 
 **Derivers** (`testbed/security/derive.py`):
 - L1 `pkg.affected` (`name@version`, condition `{"vuln": group}`):
@@ -92,6 +94,30 @@ changes exactly the `pkg.vulnerable` claims above it. Cross-check against
 the OSV API is only possible for the final state (the API has no history);
 it runs on a sample of package versions at the end of the replay.
 
+## Amendment 2026-12-03 (found by the OSV cross-check)
+1. **Alias closure.** GHSA and PyPA do not always list each other: the
+   GHSA entry of a uv vulnerability has no aliases, the PYSEC entry lists
+   the CVE and the GHSA id. A group per record split one vulnerability
+   into two groups (2 of 606 at the window end) and counted it twice.
+   Now advisories of a package that are linked through ids or aliases
+   form one group (connected component); the label is the group key over
+   all ids of the component. It is computed by the deriver from the
+   current advisories, not stored at load time, so a link that appears
+   later merges the groups from then on: the old claim is retracted, a
+   new one is written (smoke test `other@1.0`). An advisory change
+   re-derives every group whose label can change: all ids of the changed
+   record before and after and of the components linked to it.
+   Components are per package; a link only through an advisory of
+   another package is not followed.
+2. **Commit times in UTC.** `git log` prints commit times with the
+   committer's offset; compared as text, an add (+11:00) sorted after the
+   delete of the same file (Z). 195 advisories deleted from the PyPA
+   repository (mostly temporary `PYSEC-0000-*` names) stayed alive.
+3. **Cross-check alias-aware.** The OSV API merges aliases from sources
+   this testbed does not read (e.g. a CVE assigned after the GHSA entry
+   without a new commit in the GHSA repository). A group matches an OSV
+   entry if they share any id or alias.
+
 ## Consequences
 + Real history with two lineages; contested claims arise from real range
   disagreements between PyPA and GHSA.
@@ -114,5 +140,7 @@ it runs on a sample of package versions at the end of the replay.
   ways the plan does not need to test.
 - One `transitively_affected` claim per (version, vulnerability): far more
   claims without more information; the path is kept in the value.
+- Group key per record (original decision): splits vulnerabilities when
+  only one source lists the other (amendment 1).
 - Recursive claims without cycle handling: a dependency cycle would make
   two claims invalidate each other forever.
