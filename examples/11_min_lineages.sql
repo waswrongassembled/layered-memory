@@ -1,7 +1,8 @@
--- Example 11: lineage gate per term (schema/023, ADR-0026).
+-- Example 11: lineage gate per term (schema/023, 024, ADR-0026).
 -- A finding supported by two lineages has no review item; when one of
 -- them is retracted and the finding is recomputed, it falls into the
 -- review queue as `evidence_needed`. Contradicting lineages do not count.
+-- A finding that starts with one lineage is not gated (schema/024).
 
 \echo '== Setup for example 11'
 insert into terms (id, parent_id, label) values
@@ -63,6 +64,20 @@ do $$ begin
     assert supporting_lineages((select id from t11 where k = 'f2')) = 1,
         'contradicting lineage counted as support';
     assert pg_temp.open_items() = 1, 'no evidence_needed item after losing a lineage';
+end $$;
+
+\echo '== New finding with a single lineage: no review item'
+do $$ begin
+    perform record_claim_version('00000000-0000-0000-0000-000000000001', 't11.finding', 'Y', '{}',
+                                 '00000000-0000-0000-0011-0000000000d2', '{"role": "harmful"}', 1,
+                                 'deterministic', jsonb_build_array(jsonb_build_object(
+                                     'kind','claim_version','id',(select id from t11 where k='c3'))));
+end $$;
+do $$ begin
+    assert not exists (select 1 from review_items r join claims c on c.id = r.claim_id
+                        where c.term_id = 't11.finding' and c.subject = 'Y'),
+        'single-lineage finding gated on creation';
+    assert pg_temp.open_items() = 1;
 end $$;
 
 \echo '== Terms without a minimum are not gated'
