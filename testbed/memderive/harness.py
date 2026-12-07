@@ -332,10 +332,69 @@ def score_world(system: str, model: str, world: str, query_ids=None) -> dict:
     return score(tmp, bench_dir() / "benchmark" / "data" / world / "gold.json", query_ids)
 
 
+# ---------------------------------------------------------------------------
+# maintenance: fixed 132-question panel at five checkpoints (paper Q3)
+# ---------------------------------------------------------------------------
+
+def checkpoints(world: dict) -> list[dict]:
+    rows = [json.loads(line) for line in open(world["dir"] / "checkpoints.jsonl") if line.strip()]
+    return [r for r in rows if r.get("type") == "checkpoint"]
+
+
+def maintenance_tasks(system: str, world: dict) -> list[dict]:
+    out = []
+    for c in checkpoints(world):
+        qs = [{"query_id": g["query_id"], "as_of": c["as_of"], "question": g["question"]} for g in c["panel_gold"]]
+        out += system_tasks(system, world, qs, c["checkpoint_id"])
+    return out
+
+
+def score_maintenance(system: str, model: str, worlds: list[str]) -> dict:
+    """Per query and checkpoint: correct (answer and answerability as in
+    score.py). Refresh: gold changed since the previous checkpoint and the
+    system is right at the new one. Preservation: gold unchanged, system was
+    right before and is right again. Plus DeriveMem checkpoint_metrics."""
+    sys.path.insert(0, str(bench_dir()))
+    from benchmark.scoring import checkpoint_metrics as cm  # noqa: E402
+    from benchmark.scoring.score import ANSWER_LABELS, answer_matches  # noqa: E402
+    answers = {(r["world"], r["checkpoint"], r["query_id"]): r["prediction"]
+               for r in load_answers(system, model).values() if r["checkpoint"]}
+    refresh = [0, 0]
+    preserve = [0, 0]
+    per_world = {}
+    for w in worlds:
+        cps = checkpoints(load_world(w))
+        gold_states, correct = defaultdict(list), defaultdict(list)
+        for c in cps:
+            for g in c["panel_gold"]:
+                p = answers.get((w, c["checkpoint_id"], g["query_id"])) or {}
+                ok_ab = p.get("answerability") == g["answerability"]
+                if g["answerability"] in ANSWER_LABELS:
+                    ok = answer_matches(p.get("answer"), g["gold_answer"]) or any(
+                        answer_matches(p.get("answer"), a) for a in g.get("accepted_aliases", []))
+                else:
+                    ok = ok_ab
+                gold_states[g["query_id"]].append(json.dumps([g["answerability"], g.get("gold_answer")],
+                                                             sort_keys=True))
+                correct[g["query_id"]].append(bool(ok))
+        for q, states in gold_states.items():
+            for i in range(1, len(states)):
+                if states[i] != states[i - 1]:
+                    refresh[1] += 1
+                    refresh[0] += correct[q][i]
+                elif correct[q][i - 1]:
+                    preserve[1] += 1
+                    preserve[0] += correct[q][i]
+        per_world[w] = cm.summarize(dict(gold_states), dict(correct))
+    return {"refresh": round(refresh[0] / refresh[1], 4) if refresh[1] else None, "refresh_n": refresh[1],
+            "preservation": round(preserve[0] / preserve[1], 4) if preserve[1] else None,
+            "preservation_n": preserve[1], "per_world": per_world}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("run", "score"):
+    for name in ("run", "score", "maintain", "maintain-score"):
         p = sub.add_parser(name)
         p.add_argument("--system", choices=["bm25", "lm"], required=True)
         p.add_argument("--worlds", nargs="*", default=WORLDS)
@@ -344,6 +403,18 @@ def main(argv=None):
         p.add_argument("--workers", type=int, default=3)
         p.add_argument("--out")
     args = ap.parse_args(argv)
+    if args.cmd == "maintain":
+        tasks = []
+        for w in args.worlds:
+            tasks += maintenance_tasks(args.system, load_world(w))
+        answer_all(args.system, args.model, tasks, args.workers)
+        return 0
+    if args.cmd == "maintain-score":
+        out = score_maintenance(args.system, args.model, args.worlds)
+        print(json.dumps({k: v for k, v in out.items() if k != "per_world"}, indent=1))
+        if args.out:
+            Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
+        return 0
     if args.cmd == "run":
         tasks = []
         for w in args.worlds:
