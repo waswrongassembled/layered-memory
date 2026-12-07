@@ -43,7 +43,7 @@ from worker import Worker  # noqa: E402
 
 ACTOR = "00000000-0000-0000-0001-000000000013"
 NS = uuid.UUID("5d0c7a1e-2b1f-4c55-9a51-6c6d1e0a0004")
-N_STATE, N_SESSIONS = 10, 5
+N_STATE, N_DIRECT, N_SESSIONS = 10, 5, 5
 
 
 def observation(world, e):
@@ -56,28 +56,56 @@ def observation(world, e):
 
 
 def state_entries(conn, world):
+    """One entry per subject ("subject card"): all its md.state values with
+    history, ordered by attribute; event ids of all of them."""
     with conn.cursor() as cur:
-        cur.execute(f"""select cv.value from claims c join claim_versions cv on cv.claim_id = c.id
-                         where c.term_id = 'md.state' and c.subject like %s and cv.status in {derive.CURRENT}""",
-                    (world.replace("_", r"\_") + "/%",))
-        out = []
-        for (v,) in cur.fetchall():
-            text, ids = derive.render(v)
-            out.append({"text": text, "event_ids": ids, "timestamp": harness.iso(v["since"])})
-        return out
+        cur.execute(f"""select c.subject, cv.value from claims c join claim_versions cv on cv.claim_id = c.id
+                         where c.term_id = 'md.state' and c.subject like %s and cv.status in {derive.CURRENT}
+                         order by c.subject""", (world.replace("_", r"\_") + "/%",))
+        cards = defaultdict(list)
+        for subject, v in cur.fetchall():
+            cards[subject.split("/", 1)[1].split("|", 1)[0]].append(v)
+    out = []
+    for key, values in sorted(cards.items()):
+        parts, ids, since = [], [], []
+        name = next((v["subject"] for v in values if v.get("subject")), key)
+        for v in sorted(values, key=lambda v: v["attribute"]):
+            text, vids = derive.render(v)
+            parts.append(text.split(" · ", 1)[1] if " · " in text else text)
+            ids += vids
+            since.append(v["since"])
+        out.append({"key": key, "name": name, "text": f"{name}: " + " | ".join(parts),
+                    "event_ids": list(dict.fromkeys(ids)), "timestamp": harness.iso(max(since))})
+    return out
 
 
 def context(world_data, entries, q):
-    items = []
+    """Up to N_STATE subject cards: the best BM25 matches, then cards of
+    subjects named in them (linked subjects), then N_SESSIONS raw sessions."""
+    items, chosen = [], []
     if entries:
         scores = harness.BM25([e["text"] for e in entries]).scores(q["question"])
-        ranked = sorted(range(len(entries)), key=lambda i: (-scores[i], entries[i]["text"]))
-        for i in ranked[:N_STATE]:
-            if scores[i] <= 0:
+        ranked = [i for i in sorted(range(len(entries)), key=lambda i: (-scores[i], entries[i]["key"]))
+                  if scores[i] > 0]
+        by_key = {e["key"]: i for i, e in enumerate(entries)}
+        for i in ranked[:N_DIRECT]:
+            chosen.append(i)
+        for i in list(chosen):
+            text = derive.norm_subject(entries[i]["text"])
+            for k, j in by_key.items():
+                if len(chosen) >= N_STATE:
+                    break
+                if j not in chosen and k != "policy" and len(k) > 3 and f" {k} " in f" {text} ":
+                    chosen.append(j)
+        for i in ranked:
+            if len(chosen) >= N_STATE:
                 break
-            e = entries[i]
-            items.append({"source_id": "state", "timestamp": e["timestamp"],
-                          "text": f"[event_ids: {', '.join(e['event_ids'])}] {e['text']}", "kind": "state"})
+            if i not in chosen:
+                chosen.append(i)
+    for i in chosen[:N_STATE]:
+        e = entries[i]
+        items.append({"source_id": "state", "timestamp": e["timestamp"],
+                      "text": f"[event_ids: {', '.join(e['event_ids'])}] {e['text']}", "kind": "state"})
     for s in harness.bm25_context(world_data, q["question"], q["as_of"], N_SESSIONS):
         items.append({**s, "kind": "session"})
     return items
