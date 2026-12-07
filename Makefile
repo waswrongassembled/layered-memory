@@ -2,11 +2,12 @@
 PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
 SECURITY_DB ?= lm_security
+SCIENCE_DB ?= lm_science
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security security-fetch security-db security-replay security-accept
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay
 
-test: test-sql test-py test-security
+test: test-sql test-py test-security test-science
 
 test-sql:
 	./scripts/test.sh lm_test > /dev/null
@@ -17,6 +18,9 @@ test-py:
 # Domain 2 end to end on synthetic data (DB lm_sec_smoke, no network)
 test-security:
 	$(PY) testbed/security/smoke.py > /dev/null
+
+test-science:
+	$(PY) testbed/science/smoke.py > /dev/null
 
 # Frische Testbed-Datenbank: Schema + Ontologie, ohne Beispiele
 testbed-db:
@@ -83,3 +87,23 @@ security-replay: security-db
 security-accept:
 	$(PY) testbed/security/acceptance.py --source $(SECURITY_DB)
 	$(PY) testbed/security/crosscheck.py --db dbname=$(SECURITY_DB)
+
+# Domain 3 (ADR-0026): OpenAlex works + Retraction Watch (needs LM_CONTACT, LM_OPENALEX_KEY,
+# LM_LINEAGE_SALT; Retraction Watch CSV cloned into $(LM_DATA_DIR)/science)
+science-fetch:
+	$(PY) testbed/science/openalex.py all
+
+# paper_claim extraction via claude -p (subscription), cached; a rerun makes no call
+science-extract:
+	$(PY) testbed/science/extract.py run --extractor haiku --workers 3
+
+# Fresh science database: schema + domain-3 ontology
+science-db:
+	dropdb --if-exists $(SCIENCE_DB)
+	createdb $(SCIENCE_DB)
+	for f in schema/*.sql testbed/science/ontology.sql; do \
+	  psql -q -v ON_ERROR_STOP=1 -d $(SCIENCE_DB) -f $$f || exit 1; done
+
+# Domain 3 replay month by month with checks
+science-replay: science-db
+	$(PY) testbed/science/replay.py --db dbname=$(SCIENCE_DB)
