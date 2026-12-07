@@ -11,7 +11,7 @@ derivers):
               have extracted (targets, roles, resulting findings)
 
 Usage:
-  python testbed/science/analysis.py e4 [--out testbed/results/science-e4.json]
+  python testbed/science/analysis.py e4 [--subset random|all] [--out testbed/results/science-e4.json]
   python testbed/science/analysis.py extractors --a haiku --b sonnet [--out F]
 """
 
@@ -32,9 +32,16 @@ import extract  # noqa: E402
 import load  # noqa: E402
 
 
-def works_and_retractions():
+SUBSETS = {"random": ("seeds", "citers", "controls"),
+           "all": ("seeds", "citers", "controls", "lab_works", "control_lab_works")}
+
+
+def works_and_retractions(subset="all"):
     d = extract.data()
-    works = {w["id"]: w for w in load.read_jsonl(d / "works.jsonl") if w.get("publication_date")}
+    sel = json.loads((HERE / "selection.json").read_text())
+    keep = set().union(*(sel.get(k, []) for k in SUBSETS[subset]))
+    works = {w["id"]: w for w in load.read_jsonl(d / "works.jsonl")
+             if w.get("publication_date") and w["id"] in keep}
     retracted = {}
     for o in load.retraction_observations(list(works.values()), load.read_jsonl(d / "retractions.jsonl")):
         retracted[o["payload"]["entity"]] = o["observed_at"][:10]
@@ -55,7 +62,7 @@ def findings_at(day, works, retracted, ext):
         if w["publication_date"] > day or (wid in retracted and retracted[wid] <= day):
             continue
         e = ext.get(wid)
-        if e is None or not w.get("abstract"):
+        if e is None or not w.get("abstract"):  # not extracted (yet)
             continue
         for t in sd.expand_targets(e["targets"]):
             if t["role"] in sd.ROLES:
@@ -70,7 +77,7 @@ def findings_at(day, works, retracted, ext):
 
 
 def e4(args):
-    works, retracted = works_and_retractions()
+    works, retracted = works_and_retractions(args.subset)
     ext = extractions(sd.EXTRACTOR)
     # 1. final state: downgrades when counting lineages / author groups instead of papers
     final = findings_at(load.WINDOW_END[:10], works, retracted, ext)
@@ -105,8 +112,29 @@ def e4(args):
     flagged_early = [e for e in supported_by_papers if e["lineages_before"] < 2]
     flagged_groups = [e for e in supported_by_papers if e["groups_before"] < 2]
     echo_final = {s for s in by_papers if final[s]["lineages"] < 2}
+    # 4. 2x2 on the state as if nothing were retracted: does "at least two papers but one
+    #    lineage" (echo) mark findings that contain a paper retracted at some point?
+    ever = findings_at(load.WINDOW_END[:10], works, {}, ext)
+    table = {"echo_hit": 0, "echo_clean": 0, "independent_hit": 0, "independent_clean": 0}
+    table_groups = dict.fromkeys(table, 0)
+    for sym, v in ever.items():
+        if v["papers"] < 2:
+            continue
+        hit_ = any(w in retracted for w in v["works"])
+        suffix = "hit" if hit_ else "clean"
+        table[("echo_" if v["lineages"] < 2 else "independent_") + suffix] += 1
+        table_groups[("echo_" if v["author_groups"] < 2 else "independent_") + suffix] += 1
+
+    def risk(t):
+        e, i = t["echo_hit"] + t["echo_clean"], t["independent_hit"] + t["independent_clean"]
+        re_, ri = (t["echo_hit"] / e if e else None), (t["independent_hit"] / i if i else None)
+        return {**t, "risk_echo": round(re_, 3) if re_ is not None else None,
+                "risk_independent": round(ri, 3) if ri is not None else None}
+
     out = {
+        "subset": args.subset,
         "works": len(works), "retracted": len(retracted), "extracted": len(ext),
+        "ever_by_lineages": risk(table), "ever_by_author_groups": risk(table_groups),
         "final": {"findings": len(final), "papers>=2": len(by_papers), "lineages>=2": len(by_lineages),
                   "author_groups>=2": len(by_groups),
                   "downgraded_by_lineages": len(by_papers - by_lineages),
@@ -176,6 +204,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("e4")
+    e.add_argument("--subset", choices=sorted(SUBSETS), default="all")
     e.add_argument("--out")
     x = sub.add_parser("extractors")
     x.add_argument("--a", default="haiku")

@@ -4,6 +4,8 @@
 
 Subcommands (idempotent, API responses cached reduced under $LM_DATA_DIR/cache):
 
+  labs      lab-dense supplement for E4 (all works of the topic of the
+            seeds' labs and of as many control labs), added to selection.json
   select    freeze the selection into testbed/science/selection.json
             (first run only): retracted works of the topic with a Retraction
             Watch record, the works of the topic that cite them, and a seeded
@@ -12,7 +14,7 @@ Subcommands (idempotent, API responses cached reduced under $LM_DATA_DIR/cache):
             hashed author lineage) -> $LM_DATA_DIR/science/works.jsonl
   retractions  Retraction Watch records of the selected works
             -> $LM_DATA_DIR/science/retractions.jsonl
-  all       select + works + retractions
+  all       select + labs + works + retractions
 
 Privacy (ADR-0026): no author names are kept. Author ids are replaced by a
 salted hash before anything is written to disk (cache included); the salt
@@ -280,9 +282,65 @@ def cmd_select(client) -> dict:
     return doc
 
 
+def last_authors(client, ids) -> list[str]:
+    """Raw OpenAlex ids of the last authors of the works. Not cached and
+    never written anywhere: used only in memory to query the labs' works."""
+    out = set()
+    for i in range(0, len(ids), 100):
+        data = client._fetch(API, {"filter": "openalex:" + "|".join(ids[i:i + 100]),
+                                   "select": "id,authorships", "per_page": 100})
+        for w in data["results"]:
+            authors = [a for a in w.get("authorships") or [] if (a.get("author") or {}).get("id")]
+            last = next((a for a in reversed(authors) if a.get("author_position") == "last"),
+                        authors[-1] if authors else None)
+            if last:
+                out.add(short(last["author"]["id"]))
+    return sorted(out)
+
+
+def lab_works(client, labs) -> set[str]:
+    light, red, out = "id,doi,publication_date", reduce_page(b""), set()
+    for i in range(0, len(labs), 50):
+        chunk = "|".join(labs[i:i + 50])
+        for w in client.pages(f"authorships.author.id:{chunk},primary_topic.id:{TOPIC},"
+                              f"publication_year:{WORK_YEARS},has_abstract:true,type:{TYPES}", light, reduce=red):
+            out.add(w["id"])
+    return out
+
+
+def cmd_labs(client, sel) -> dict:
+    """Lab-dense supplement for E4 (decided 2026-12-07): all works of the
+    topic by the last authors of the seeds, and the same for as many
+    control labs (last authors of controls, seeded sample)."""
+    if "lab_works" in sel:
+        fetch.log("lab supplement exists, stays frozen")
+        return sel
+    retracted_labs = last_authors(client, sel["seeds"])
+    control_pool = sorted(set(last_authors(client, sel["controls"])) - set(retracted_labs))
+    control_labs = sorted(random.Random(SAMPLE_SEED).sample(control_pool, min(len(retracted_labs), len(control_pool))))
+    known = set(sel["seeds"]) | set(sel["citers"]) | set(sel["controls"])
+    lw, cw = lab_works(client, retracted_labs), lab_works(client, control_labs)
+    sel["labs_rule"] = (f"Lab-dense supplement for E4: works of topic {TOPIC}, {WORK_YEARS}, types {TYPES}, "
+                        f"with an abstract, with any authorship by the last author of a seed "
+                        f"({len(retracted_labs)} labs) or of a control lab ({len(control_labs)} labs, seeded "
+                        f"sample of the controls' last authors without retracted labs). Author ids are not stored.")
+    sel["labs_frozen_at"] = dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    sel["lab_works"] = sorted(lw - known)
+    sel["control_lab_works"] = sorted(cw - known - lw)
+    SELECTION_FILE.write_text(json.dumps(sel, indent=1) + "\n")
+    fetch.log(f"labs: {len(lw)} works of retracted labs ({len(sel['lab_works'])} new), "
+              f"{len(cw)} of control labs ({len(sel['control_lab_works'])} new)")
+    return sel
+
+
+def selected_ids(sel) -> list[str]:
+    keys = ("seeds", "citers", "controls", "lab_works", "control_lab_works")
+    return sorted(set().union(*(sel.get(k, []) for k in keys)))
+
+
 def cmd_works(client, sel) -> list[dict]:
     key = salt()
-    ids = sorted(set(sel["seeds"]) | set(sel["citers"]) | set(sel["controls"]))
+    ids = selected_ids(sel)
     works = []
     for i in range(0, len(ids), 100):
         chunk = ids[i:i + 100]
@@ -320,10 +378,12 @@ def cmd_retractions(sel, works) -> list[dict]:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["select", "works", "retractions", "all"])
+    ap.add_argument("cmd", choices=["select", "labs", "works", "retractions", "all"])
     args = ap.parse_args(argv)
     client = Client()
     sel = cmd_select(client)
+    if args.cmd in ("labs", "all"):
+        sel = cmd_labs(client, sel)
     if args.cmd in ("works", "all"):
         works = cmd_works(client, sel)
     if args.cmd in ("retractions", "all"):
