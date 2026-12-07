@@ -310,9 +310,9 @@ def bm25_tasks(world: dict, queries: list[dict], checkpoint=None) -> list[dict]:
 def system_tasks(system: str, world: dict, queries: list[dict], checkpoint=None) -> list[dict]:
     if system == "bm25":
         return bm25_tasks(world, queries, checkpoint)
-    if system == "lm":
+    if system in ("lm", "hybrid"):
         import adapter  # layered-memory context (adapter.py)
-        return adapter.tasks(world, queries, checkpoint)
+        return adapter.tasks(world, queries, checkpoint, hybrid=system == "hybrid")
     raise ValueError(system)
 
 
@@ -427,7 +427,7 @@ def main(argv=None):
     cp.add_argument("--out")
     for name in ("run", "score", "maintain", "maintain-score"):
         p = sub.add_parser(name)
-        p.add_argument("--system", choices=["bm25", "lm"], required=True)
+        p.add_argument("--system", choices=["bm25", "lm", "hybrid"], required=True)
         p.add_argument("--worlds", nargs="*", default=WORLDS)
         p.add_argument("--model", default="haiku")
         p.add_argument("--limit", type=int)
