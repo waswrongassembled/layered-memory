@@ -391,9 +391,40 @@ def score_maintenance(system: str, model: str, worlds: list[str]) -> dict:
             "preservation_n": preserve[1], "per_world": per_world}
 
 
+def compare(systems: list[str], model: str) -> dict:
+    """Aggregate per-query scores over worlds: all, dev, held-out, per family."""
+    metrics = ("answer_ok", "witnessed", "evidence_precision", "evidence_recall", "witness_f1", "stale_belief_hit")
+    out = {}
+    for system in systems:
+        rows = []
+        for w in WORLDS:
+            for r in score_world(system, model, w)["per_query"]:
+                r = dict(r)
+                r["world"] = w
+                r["split"] = "dev" if w in DEV_WORLDS else "held_out"
+                r["witnessed"] = r["answer_ok"] and r["evidence_recall"] >= 0.5 and r["evidence_precision"] >= 0.5
+                rows.append(r)
+
+        def agg(sel):
+            n = len(sel)
+            return {"queries": n, **{m: round(sum(float(x[m]) for x in sel) / n, 4) for m in metrics}} if n else {}
+
+        out[system] = {"all": agg(rows), "dev": agg([r for r in rows if r["split"] == "dev"]),
+                       "held_out": agg([r for r in rows if r["split"] == "held_out"]),
+                       "by_family": {f: agg([r for r in rows if r["family"] == f])
+                                     for f in sorted({r["family"] for r in rows})},
+                       "by_domain": {d: agg([r for r in rows if r["world"].startswith(d)])
+                                     for d in ("tripops", "shopops", "eduops")}}
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
+    cp = sub.add_parser("compare")
+    cp.add_argument("--systems", nargs="*", default=["bm25", "lm"])
+    cp.add_argument("--model", default="haiku")
+    cp.add_argument("--out")
     for name in ("run", "score", "maintain", "maintain-score"):
         p = sub.add_parser(name)
         p.add_argument("--system", choices=["bm25", "lm"], required=True)
@@ -403,6 +434,13 @@ def main(argv=None):
         p.add_argument("--workers", type=int, default=3)
         p.add_argument("--out")
     args = ap.parse_args(argv)
+    if args.cmd == "compare":
+        out = compare(args.systems, args.model)
+        print(json.dumps({s_: {k: v for k, v in d.items() if k in ("all", "dev", "held_out")} for s_, d in out.items()},
+                         indent=1))
+        if args.out:
+            Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
+        return 0
     if args.cmd == "maintain":
         tasks = []
         for w in args.worlds:
