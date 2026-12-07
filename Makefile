@@ -3,11 +3,12 @@ PY      ?= $(HOME)/.venvs/layered-memory/bin/python
 TESTBED_DB ?= lm_testbed
 SECURITY_DB ?= lm_security
 SCIENCE_DB ?= lm_science
+MEMDERIVE_DB ?= lm_memderive
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer
 
-test: test-sql test-py test-security test-science
+test: test-sql test-py test-security test-science test-memderive
 
 test-sql:
 	./scripts/test.sh lm_test > /dev/null
@@ -21,6 +22,9 @@ test-security:
 
 test-science:
 	$(PY) testbed/science/smoke.py > /dev/null
+
+test-memderive:
+	$(PY) testbed/memderive/smoke.py > /dev/null
 
 # Frische Testbed-Datenbank: Schema + Ontologie, ohne Beispiele
 testbed-db:
@@ -107,3 +111,22 @@ science-db:
 # Domain 3 replay month by month with checks
 science-replay: science-db
 	$(PY) testbed/science/replay.py --db dbname=$(SCIENCE_DB)
+
+# MemDerive / DeriveMem (ADR-0029): snapshot in $(LM_DATA_DIR)/memderive (CC BY 4.0)
+memderive-extract:
+	$(PY) testbed/memderive/extract.py --workers 3
+
+memderive-db:
+	dropdb --if-exists $(MEMDERIVE_DB)
+	createdb $(MEMDERIVE_DB)
+	for f in schema/*.sql testbed/memderive/ontology.sql; do \
+	  psql -q -v ON_ERROR_STOP=1 -d $(MEMDERIVE_DB) -f $$f || exit 1; done
+
+memderive-replay: memderive-db
+	rm -f $(LM_DATA_DIR)/memderive/contexts-lm.jsonl
+	$(PY) testbed/memderive/replay.py --db dbname=$(MEMDERIVE_DB)
+
+# answers via claude -p (subscription), BM25 baseline and layered-memory, end questions
+memderive-answer:
+	$(PY) testbed/memderive/harness.py run --system bm25
+	$(PY) testbed/memderive/harness.py run --system lm
