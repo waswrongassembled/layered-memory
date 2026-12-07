@@ -1,7 +1,9 @@
 # ADR-0026: Science domain (M8): data, L0 mapping, model deriver, lineages
 
 Status: accepted (2026-12-07, roadmap M8). Access, size, topic and author
-privacy decided with the user on 2026-12-07 (open question #27).
+privacy decided with the user on 2026-12-07 (open question #27). Amended
+2026-12-07: lab-dense supplement, lineage gate on a drop (see
+"Amendment 2026-12-07").
 
 ## Context
 The testbed plan (domain "science with retractions") names OpenAlex
@@ -110,3 +112,26 @@ queue; model calls counted, a rerun with unchanged data makes none.
   target symbols give a deterministic key.
 - Institution as lineage: no personal data, but large institutes merge
   unrelated labs.
+
+## Amendment 2026-12-07
+1. **Lab-dense supplement** (decided with the user after the first E4
+   result, ADR-0028): all works of the topic (same filters) with any
+   authorship by the last author of a seed (121 labs, 218 new works) or of
+   as many control labs (seeded sample of the controls' last authors, 682
+   new works). Raw author ids are used in memory only, never cached or
+   stored. Total 1,902 works, 1,880 with abstract, all extracted
+   (Haiku 5.5, 0 failures). Selection keys `lab_works`,
+   `control_lab_works`.
+2. **Lineage gate on a drop** (schema/024): `evidence_needed` only when
+   the previous version had at least two lineages. schema/023 alone put
+   every new single-lab finding into review.
+3. **Second extractor**: Sonnet 5.5 on a seeded sample of 200 works
+   (decision #27). Same target set in 138 of 200, mean Jaccard 0.72, same
+   role for 286 of 299 shared targets (`testbed/results/science-extractors.json`).
+   Deviation from the plan: the second extractor measures agreement, it
+   does not feed `contested`.
+4. **Result** (`testbed/results/science-run-2026-12-07.csv`,
+   `science-acceptance.json`): 203 monthly steps loss-free and grounded,
+   no model call in the replay or on rerun; 132 retractions; 24 findings
+   fell below two lineages and went to review; weaknesses 1–3 green.
+

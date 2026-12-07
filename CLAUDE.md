@@ -16,8 +16,9 @@ text, conclusions without a basis, echo chambers from pure self-checking.
 The memory mechanism (history, provenance, cascade, checks) is well
 researched in 2026 (PACMI, MemTX, StateFuse, MemoRepair, MAP-Graph,
 MemClaw …): adopt it, don't reinvent it. Own contribution: raw observations
-as the foundation, counting independent lineages, ontology subscriptions for
-new data, agent memory and world knowledge in one model.
+as the foundation, counting independent lineages (makes self-confirmation
+visible; does not predict retractions, E4/ADR-0028), ontology subscriptions
+for new data, agent memory and world knowledge in one model.
 → `docs/prior-art.md`, `docs/research/`
 
 ## Architecture in brief
@@ -118,6 +119,11 @@ make security-fetch  # domain 2: PyPI releases + advisory history (git clones in
 make security-replay # domain 2: new DB lm_security, replay day by day + checks
 make security-accept # domain 2: retraction acceptance + OSV API cross-check (final state)
 make test-security   # domain 2 end to end on synthetic data (part of make test)
+make science-fetch   # domain 3: OpenAlex selection + works, Retraction Watch (needs LM_OPENALEX_KEY,
+                     #   LM_LINEAGE_SALT at run time; both live in ~/.config/layered-memory, never in the repo)
+make science-extract # domain 3: paper_claim extraction via claude -p, cached (rerun = no call)
+make science-replay  # domain 3: new DB lm_science, replay month by month + checks
+make test-science    # domain 3 end to end on synthetic data (part of make test)
 # Screenshots for docs/img/: serve $LM_DATA_DIR/viz via `python -m http.server`
 # (file:// is blocked for Playwright), capture sections, stop the server.
 
@@ -138,6 +144,7 @@ order. New schema files and examples are tested automatically.
 | `schema/004_…` ff. | Changes, one file per topic |
 | `examples/` | Scenarios with `assert` (= tests) |
 | `testbed/security/` | Domain 2 (PyPI + OSV): fetch, resolver, derivers, replay (ADR-0023) |
+| `testbed/science/` | Domain 3 (OpenAlex + Retraction Watch): fetch, model extraction, derivers, replay, acceptance (ADR-0026) |
 | `docs/img/<testbed>/` | Screenshots of the view per testbed |
 | `docs/testbed-plan.md` | Testbeds, weaknesses, bottleneck measurement |
 | `docs/open-questions.md` | Open decisions |

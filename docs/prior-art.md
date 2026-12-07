@@ -63,7 +63,9 @@ where this project positions itself.
 1. **Raw observations as the foundation** of a general knowledge pool. The
    systems found build on conversations, tool outputs and documents.
 2. **Independence of evidence** via lineages as protection against echo
-   chambers and coordinated manipulation.
+   chambers (self-confirmation). Not against coordinated manipulation:
+   in domain 3 lineage counting did not detect retracted findings earlier
+   (E4, ADR-0028).
 3. **Ontology subscriptions** that bring new data without an existing edge
    to the responsible derivers, plus gardener and sample re-derivation.
 4. **Agent memory and world knowledge in one model**, with scopes from

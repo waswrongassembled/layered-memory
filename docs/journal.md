@@ -510,3 +510,56 @@ Open: `release_if_settled` 6.8 s per call at 100× (not analysed);
 weakness 3 (lineage independence of PyPA and GHSA) reported, not
 corrected; batching not remeasured with all fixes; domain 1 run times
 predate 019–022.
+
+## 2026-12-07 – M8: science domain (OpenAlex + Retraction Watch), E4
+
+**Access** (open question #27, ADR-0026). OpenAlex needs an API key since
+2026-02-13 (free key, $1 per day; read at run time, never stored). The
+Retraction Watch CSV (Crossref, GitLab) states no licence; Crossref asks
+for a citation (**Assumption:** local research use without redistribution
+is fine). Author names never stored: author ids become HMAC pseudonyms
+before caching; Retraction Watch is reduced to ids, dates, nature, reasons.
+Whole fetch: about 60 requests, under $0.01.
+
+**Selection.** Topic T11057 "Cardiac Ischemia and Reperfusion": 132
+retracted works with a Retraction Watch record, 390 citers, 480 controls
+(1,002); later a lab-dense supplement of 900 works (#28). Retraction
+notices and errata excluded after a first pull showed 38 notices among
+the "citers".
+
+**Model deriver.** `paper_claim` via `claude -p` (Haiku 5.5): core finding
+plus up to three targets (HGNC symbol, role protective/harmful/unclear).
+Pilot 47/47 parsed; full run 1,880/1,880, 0 failures, median 4.6 s per
+call; a rerun makes no call (cache by extractor, prompt hash, work,
+abstract hash). Sonnet 5.5 on 200 works: same target set in 138, roles
+agree for 286 of 299 shared targets.
+
+**Core changes.** schema/023/024 lineage gate (`evidence_needed` when a
+finding falls below two lineages; first version gated every single-lab
+finding, 346 of 496 – fixed to "on a drop"); schema/025 evidence locator,
+checker verdicts and proposer error rate (weakness 1); schema/026
+independent evidence groups by shared ancestors (weakness 3); worker
+writes the deriver's confidence kind (`raw` for the model). ADR-0027.
+
+**Replay** (1,902 works, 203 monthly steps): every step loss-free and
+grounded, no model call; 132 retractions produce 710 / 898 / 1,255 /
+18,041 new versions of claim / cites / finding / basis in their steps;
+24 findings fell below two lineages and went to review. Acceptance
+(`testbed/science/acceptance.py`): weakness 1 – proposal with a suitable
+and a real but unsuitable paper rejected, two suitable papers accepted;
+weakness 2 – another extractor version for one work leaves L0 unchanged
+and changes only claims downstream of it; weakness 3 – author groups
+lower than lineages for 70 of 251 findings.
+
+**E4** (ADR-0028). Random sample: lineage counting downgrades 3 of 153
+findings; too thin (911 labs on 1,002 works). With the lab-dense
+supplement: 27 of 251 downgraded (echo), but echo findings do not contain
+retracted papers more often, also per paper count (2 papers: 1 of 17 vs.
+22 of 70); 1 of 214 retraction cases flagged earlier. 50 of the 132
+retractions are paper-mill cases with different author names by design.
+Positioning reformulated with the user: lineages make self-confirmation
+visible, they do not detect coordinated fabrication.
+
+Open: the second extractor measures agreement but does not feed
+`contested`; "sudden accumulations of identically worded evidence"
+(weakness 3) not detected; one topic only.

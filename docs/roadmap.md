@@ -6,8 +6,9 @@ across the three test domains. Basis: `docs/testbed-plan.md`,
 deliberately absent; they can only be made reliably after M1 (scope of
 Wikidata) and M3 (runtime per step).
 
-**Status 2026-12-06:** M0–M7 complete (evidence in `docs/journal.md`,
-measurement data in `testbed/results/`). Next: M8 (science domain). M6
+**Status 2026-12-07:** M0–M8 complete (evidence in `docs/journal.md`,
+measurement data in `testbed/results/`). Next: M9 (MemDerive). E4 result:
+lineages show self-confirmation, not retractions (ADR-0028). M6
 result: the cascade's answer benefit is where the basis is not delivered
 with the claim (ADR-0021). E3 result: Postgres holds up to the 100-fold
 domain 2 graph, cost per job flat at 1.9 ms (ADR-0025,
@@ -197,6 +198,12 @@ lineages rather than citations are counted? This is the second core of
 the positioning. No effect → shorten the positioning by this point.
 
 Dependencies: M7.
+
+**Done 2026-12-07.** 1,902 works, 203 monthly steps loss-free, no model
+call on rerun, weaknesses 1–3 green (ADR-0026, ADR-0027). E4 negative for
+retractions: lineage counting downgrades 11 % of multi-paper findings as
+self-confirmation but does not predict retractions; positioning
+reformulated (ADR-0028).
 
 ### M9 – MemDerive integration
 

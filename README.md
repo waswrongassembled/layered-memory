@@ -50,8 +50,12 @@ do not fix:
   Z, supported by Y, contradicted by W". Contradictions stay visible
   (`contested`); at query time a **named, versioned decision rule** picks an
   answer and says so.
-- **Independent lineages** are counted, not just sources: ten copies of one
-  dataset are one lineage.
+- **Independent lineages** are counted, not just sources: several papers of
+  one lab, or ten labs on one shared dataset, count as one. This makes
+  self-confirmation visible (11 % of the multi-paper findings in domain 3).
+  It does not detect coordinated fabrication across seemingly independent
+  sources: in domain 3 it did not predict retractions
+  ([ADR-0028](docs/adr/0028-e4-lineages-show-echo-not-retractions.md)).
 - Models read through **MCP with typed queries**. During a recomputation
   wave they read from the last consistent release. What an agent read is
   recorded, so its episode is flagged when that knowledge changes.
@@ -69,8 +73,9 @@ The memory mechanism alone is not new: immutable history, provenance,
 cascading invalidation and checks before acceptance are researched
 intensively in 2026 (see [`docs/prior-art.md`](docs/prior-art.md)). This
 project adds what is missing there: a traceable **knowledge pool built on
-raw observations**, with checks on the **independence of evidence**, and
-agent memory and world knowledge in one model.
+raw observations**, with checks on the **independence of evidence** that
+make self-confirmation visible, and agent memory and world knowledge in
+one model.
 
 ## Testbeds
 
@@ -142,15 +147,36 @@ Results ([`testbed/results/bottlenecks.md`](testbed/results/bottlenecks.md),
   ([ADR-0024](docs/adr/0024-bounded-queue-and-invalidation-cost.md));
   no graph database needed ([ADR-0025](docs/adr/0025-e3-postgres-holds-exit-order.md)).
 
-### Domain 3: science with retractions (OpenAlex + Retraction Watch) – planned (M8)
+### Domain 3: science with retractions (OpenAlex + Retraction Watch) – done (M8)
+
+1,902 works on cardiac ischemia/reperfusion injury (2010–2025) from
+OpenAlex, 132 of them retracted according to the Retraction Watch
+database, replayed month by month. A model (Haiku 5.5) extracts the core
+finding and molecular targets of each paper – the only model deriver;
+its output is a versioned, invalidatable claim like any other. Findings
+per target are backed by papers from independent labs; author names are
+never stored, only keyed pseudonyms
+([ADR-0026](docs/adr/0026-science-domain-data-and-derivers.md)).
+
+- All 203 steps **identical to a full recomputation**, every claim grounded;
+  a rerun makes **no new model call**.
+- A retraction updates the claim, citation, finding and basis layers above
+  it; 24 findings fell below two independent labs and went to review.
+- Evidence must point to a text location and pass an independent checker:
+  a proposal citing a real but unsuitable paper is rejected
+  ([ADR-0027](docs/adr/0027-evidence-relevance-and-independence.md)).
+- **Does counting labs instead of papers catch retractions earlier?** No.
+  It finds self-confirmation (11 % of multi-paper findings rest on one
+  lab), but retracted work – over a third of it from paper mills – looks
+  independent ([ADR-0028](docs/adr/0028-e4-lineages-show-echo-not-retractions.md)).
 
 ## Status
 
-As of 2026-12-06: milestones M0–M7 done (core schema, Wikidata testbed,
+As of 2026-12-07: milestones M0–M8 done (core schema, Wikidata testbed,
 replay, MCP server with read sets, fault scenarios, value contracts,
 decision rules, gating, rollout, erasure, cascade ablation, security
-domain with bottleneck measurement). Next: domain 3 (science with
-retractions). See [`docs/roadmap.md`](docs/roadmap.md).
+domain with bottleneck measurement, science domain with a model deriver
+and the lineage measurement E4). Next: MemDerive integration (M9). See [`docs/roadmap.md`](docs/roadmap.md).
 
 **Does the cascade help answers?** (M6, [ADR-0021](docs/adr/0021-cascade-ablation-design.md),
 100 real changes, Haiku 5.5): if a derived claim is served without its

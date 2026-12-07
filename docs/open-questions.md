@@ -267,3 +267,12 @@
     author ids, salt outside the repository, no names stored. ADR-0026.
     Deviation from the plan: findings grouped by target symbol instead of
     embedding similarity (deterministic for the loss-free check).
+28. **E4 inconclusive on the random sample (M8, 2026-12-07):** 911 labs
+    on 1,002 works, so lineage counting can hardly downgrade anything
+    (3 of 153 findings). Options: (a) lab-dense supplement (all works of
+    the topic by the labs with a retraction and as many control labs,
+    ~700 more extractions), (b) accept the null result, (c) report and
+    retest in M9.
+    → **Decided 2026-12-07:** (a). With it E4 stays negative for
+    retractions (echo findings are found, 27 of 251, but do not predict
+    retractions); positioning reformulated, not cut (ADR-0028).
