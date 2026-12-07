@@ -289,9 +289,11 @@ class Worker:
                 self.stats["unchanged"] += 1
                 return
 
-        cur.execute("select record_claim_version(%s, %s, %s, %s, %s, %s, 1, 'deterministic', %s)",
+        # model derivers report raw confidence (ADR-0026); all others are deterministic
+        cur.execute("select record_claim_version(%s, %s, %s, %s, %s, %s, 1, %s, %s)",
                     (self.dv.SCOPE_PUBLIC, tgt.term, tgt.subject, jsonb(tgt.conditions_dict), deriver_id,
-                     jsonb(result.value), jsonb(result.inputs)))
+                     jsonb(result.value), getattr(deriver, "confidence_kind", "deterministic"),
+                     jsonb(result.inputs)))
         self.stats["written"] += 1
 
     def retraction_reasons(self, old_version, trigger_ref):
