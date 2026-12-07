@@ -1,0 +1,90 @@
+{
+ "wave": {
+  "steps_with_retractions": 66,
+  "retractions": 132,
+  "new_versions_per_term": {
+   "paper.claim": 710,
+   "paper.cites": 898,
+   "finding.target": 1255,
+   "paper.basis": 18041
+  },
+  "evidence_needed": 24,
+  "all_loss_free": true,
+  "all_grounded": true,
+  "model_calls_in_replay": 0
+ },
+ "rerun": {
+  "works_with_abstract": 1880,
+  "would_call": 0
+ },
+ "gate": {
+  "items": 24,
+  "not_a_drop": 0,
+  "ok": true
+ },
+ "weakness3": {
+  "findings_papers>=2": 251,
+  "lineages_value_eq_core": 251,
+  "author_groups_below_lineages": 70,
+  "independent_groups_below_lineages": 0,
+  "examples": [
+   [
+    "MMP2",
+    11,
+    8,
+    11,
+    12
+   ],
+   [
+    "TPCN1",
+    2,
+    1,
+    2,
+    2
+   ],
+   [
+    "RELA",
+    31,
+    29,
+    31,
+    32
+   ],
+   [
+    "SOD1",
+    25,
+    24,
+    25,
+    27
+   ],
+   [
+    "CXCL12",
+    4,
+    3,
+    4,
+    6
+   ]
+  ]
+ },
+ "weakness1": {
+  "symbol": "CASP3",
+  "role": "harmful",
+  "suitable": "accepted",
+  "unsuitable": "rejected",
+  "ok": true
+ },
+ "weakness2": {
+  "work": "W1538110329",
+  "observations_before": 2034,
+  "observations_after": 2034,
+  "new_versions": 7,
+  "paper_claims_changed": 1,
+  "by_term": {
+   "finding.target": 3,
+   "paper.basis": 3,
+   "paper.claim": 1
+  },
+  "not_downstream": 0,
+  "ok": true
+ },
+ "ok": true
+}

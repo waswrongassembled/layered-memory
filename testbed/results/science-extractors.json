@@ -1,0 +1,13 @@
+{
+ "works_both": 200,
+ "symbol_sets_identical": 138,
+ "jaccard_mean": 0.717,
+ "roles_shared_symbols": 299,
+ "roles_agree": 286,
+ "findings_a": 194,
+ "findings_b": 174,
+ "findings_common": 158,
+ "findings_same_role": 155,
+ "study_type_agree": 198,
+ "system_agree": 190
+}
