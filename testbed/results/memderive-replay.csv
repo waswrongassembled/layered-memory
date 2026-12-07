@@ -1,0 +1,11 @@
+world,events,sessions,ms,computed,written,unchanged,retracted,nothing,failed,facts_claims,state_claims,extraction_misses,contexts,loss_free,provenance
+tripops_w1,452,77,1533,735,358,375,0,2,0,77,224,0,215,True,True
+tripops_w2,459,78,1573,747,364,381,0,2,0,78,227,0,200,True,True
+tripops_w3,454,77,1755,718,340,377,0,1,0,77,214,0,191,True,True
+tripops_w4,452,77,2455,717,341,375,0,1,0,77,227,0,205,True,True
+shopops_w1,459,77,3059,808,423,382,0,3,0,77,274,0,174,True,True
+shopops_w2,490,77,3664,814,392,413,0,9,0,77,224,0,179,True,True
+shopops_w3,513,78,4561,855,416,435,0,4,0,78,249,0,200,True,True
+eduops_w1,463,80,5138,692,307,383,0,2,0,80,202,0,246,True,True
+eduops_w2,468,80,6008,693,303,388,0,2,0,80,201,0,280,True,True
+eduops_w3,482,80,7350,717,314,402,0,1,0,80,213,0,273,True,True
