@@ -254,3 +254,16 @@
     current advisories, (b) keep the group per record, document double
     counting.
     → **Decided 2026-12-03:** (a). ADR-0023 amendment.
+27. **Science domain access, size and author privacy (M8, 2026-12-07):**
+    OpenAlex requires an API key since 2026-02-13 (free key: $1 per day;
+    without: $0.10 per day and no cursor paging); the Retraction Watch CSV
+    (Crossref, GitLab) states no licence; author names are personal data
+    (review A2, C13). Options: key vs. keyless vs. snapshot; ~300 / ~1,000
+    / ~3,000 works; topic; lineage from hashed author ids vs. institution.
+    → **Decided 2026-12-07:** free key at run time (`LM_OPENALEX_KEY`);
+    ~1,000 works (132 retracted seeds, 390 citers, 480 controls), Haiku
+    extraction with a ~200-work second extractor sample; topic T11057
+    "Cardiac Ischemia and Reperfusion"; lineage from HMAC pseudonyms of
+    author ids, salt outside the repository, no names stored. ADR-0026.
+    Deviation from the plan: findings grouped by target symbol instead of
+    embedding similarity (deterministic for the loss-free check).
