@@ -24,8 +24,9 @@ import derivers as _wikidata  # noqa: E402
 
 SCOPE_PUBLIC = _wikidata.SCOPE_PUBLIC
 target = _wikidata.target
-_SHARED_NAMES = ("derive", "extract", "resolve", "harness")
-DOMAIN_DIRS = {"security": HERE / "security", "science": HERE / "science", "memderive": HERE / "memderive"}
+_SHARED_NAMES = ("derive", "extract", "resolve", "harness", "versions", "osv")
+DOMAIN_DIRS = {"security": HERE / "security", "science": HERE / "science", "memderive": HERE / "memderive",
+               "deps": HERE / "deps"}
 
 
 def _load(name: str, directory: Path):

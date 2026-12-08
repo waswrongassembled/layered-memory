@@ -7,9 +7,9 @@ MEMDERIVE_DB ?= lm_memderive
 POOL_DB ?= lm_pool
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay deps-fetch deps-version-check
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay deps-fetch deps-version-check deps-db test-deps
 
-test: test-sql test-py test-security test-science test-memderive
+test: test-sql test-py test-security test-science test-memderive test-deps
 
 test-sql:
 	./scripts/test.sh lm_test > /dev/null
@@ -147,7 +147,7 @@ pool-db:
 	dropdb --if-exists $(POOL_DB)
 	createdb $(POOL_DB)
 	for f in schema/*.sql testbed/ontology.sql testbed/security/ontology.sql testbed/science/ontology.sql \
-	         testbed/memderive/ontology.sql; do \
+	         testbed/memderive/ontology.sql testbed/deps/ontology.sql; do \
 	  psql -q -v ON_ERROR_STOP=1 -d $(POOL_DB) -f $$f || exit 1; done
 
 pool-replay: pool-db
@@ -166,3 +166,14 @@ deps-fetch:
 # version order and OSV ranges against Composer (php) and node-semver (npm), on the exports
 deps-version-check:
 	LM_OFFLINE=1 $(PY) testbed/deps/version_check.py --out testbed/results/deps-version-check.json
+
+DEPS_DB ?= lm_deps
+deps-db:
+	dropdb --if-exists $(DEPS_DB)
+	createdb $(DEPS_DB)
+	for f in schema/*.sql testbed/deps/ontology.sql; do \
+	  psql -q -v ON_ERROR_STOP=1 -d $(DEPS_DB) -f $$f || exit 1; done
+
+# domain 4 end to end on synthetic data and a temporary git repository (no network)
+test-deps:
+	$(PY) testbed/deps/smoke.py > /dev/null
