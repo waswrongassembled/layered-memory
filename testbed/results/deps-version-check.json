@@ -1,0 +1,72 @@
+{
+ "Packagist": {
+  "versions": 22789,
+  "pairs": 478562,
+  "validity_mismatch": 0,
+  "normalize_mismatch": 0,
+  "order_mismatch": 0,
+  "examples": {
+   "validity": [],
+   "normalize": [],
+   "order": []
+  }
+ },
+ "npm": {
+  "versions": 10813,
+  "pairs": 227056,
+  "validity_mismatch": 0,
+  "normalize_mismatch": 0,
+  "order_mismatch": 0,
+  "examples": {
+   "validity": [],
+   "normalize": [],
+   "order": []
+  }
+ },
+ "Packagist_ranges": {
+  "cases": 756779,
+  "mismatch_vs_composer": 0,
+  "osv_enumerated_but_not_affected_by_composer": 492,
+  "examples": [],
+  "composer_rejects_constraint": 0,
+  "constraints": []
+ },
+ "npm_ranges": {
+  "cases": 240004,
+  "mismatch_vs_satisfies": 7775,
+  "mismatch_vs_satisfies_include_prerelease": 0,
+  "examples": [
+   [
+    "0.3.2-beta.10",
+    ">=0.0.0-0 <4.6.5",
+    true,
+    false
+   ],
+   [
+    "2.0.0-beta",
+    ">=0.0.0-0 <2.1.2",
+    true,
+    false
+   ],
+   [
+    "1.5.0-beta.9",
+    ">=0.0.0-0 <2.1.2",
+    true,
+    false
+   ],
+   [
+    "0.10.3-alpha-2976",
+    ">=0.0.0-0 <2.1.2",
+    true,
+    false
+   ],
+   [
+    "1.0.0-beta.59",
+    ">=0.0.0-0 <2.1.2",
+    true,
+    false
+   ]
+  ],
+  "examples_include_prerelease": []
+ }
+}

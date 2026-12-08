@@ -137,6 +137,8 @@ make test-memderive    # MemDerive adapter smoke test, no network/model (part of
 # Screenshots for docs/img/: serve $LM_DATA_DIR/viz via `python -m http.server`
 # (file:// is blocked for Playwright), capture sections, stop the server.
 
+make deps-fetch      # M11: OSV exports Packagist + npm into $LM_DATA_DIR/deps (conditional GET)
+make deps-version-check # M11: Composer/npm version order + OSV ranges vs. php/composer and node-semver
 make pool-db         # M10: new DB lm_pool, schema + all four ontologies (ADR-0030)
 make pool-replay     # M10: Wikidata, science, MemDerive (scope per world), security into lm_pool + pool worker
 ~/.venvs/layered-memory/bin/python testbed/pool_acceptance.py   # M10 acceptance on a copy of lm_pool
@@ -172,6 +174,7 @@ order. New schema files and examples are tested automatically.
 | `testbed/mcp_server.py`, `testbed/mcp_core.py` | MCP server (stdio/HTTP, token auth) and its tools incl. `recall`, proposals, contradictions (ADR-0030) |
 | `testbed/review.py`, `testbed/pool.py` | Review pipeline for proposals (rule checkers); derivers of all domains for the pool worker |
 | `scripts/issue_token.py` | Issue, list, revoke access tokens |
+| `testbed/deps/` | M11 dependency security (Composer + npm): OSV exports, version order, lockfiles (ADR-0031) |
 | `docs/img/<testbed>/` | Screenshots of the view per testbed |
 | `docs/testbed-plan.md` | Testbeds, weaknesses, bottleneck measurement |
 | `docs/open-questions.md` | Open decisions |

@@ -7,7 +7,7 @@ MEMDERIVE_DB ?= lm_memderive
 POOL_DB ?= lm_pool
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay deps-fetch deps-version-check
 
 test: test-sql test-py test-security test-science test-memderive
 
@@ -158,3 +158,11 @@ pool-replay: pool-db
 	  --out $(LM_DATA_DIR)/pool/memderive.csv --contexts $(LM_DATA_DIR)/pool/memderive-contexts.jsonl
 	$(PY) testbed/security/replay.py --db dbname=$(POOL_DB) --out $(LM_DATA_DIR)/pool/security.csv
 	$(PY) testbed/worker.py --db dbname=$(POOL_DB) --domain pool --until-idle
+
+# M11 dependency security (ADR-0031): OSV exports for Packagist and npm (needs LM_CONTACT)
+deps-fetch:
+	$(PY) testbed/deps/osv.py
+
+# version order and OSV ranges against Composer (php) and node-semver (npm), on the exports
+deps-version-check:
+	LM_OFFLINE=1 $(PY) testbed/deps/version_check.py --out testbed/results/deps-version-check.json
