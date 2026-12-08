@@ -258,7 +258,7 @@
    "name": "no tool takes a scope, actor or token",
    "ok": true,
    "details": {
-    "tools": 14,
+    "tools": 15,
     "offending": {}
    }
   },

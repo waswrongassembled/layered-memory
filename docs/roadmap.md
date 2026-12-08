@@ -6,7 +6,9 @@ across the three test domains. Basis: `docs/testbed-plan.md`,
 deliberately absent; they can only be made reliably after M1 (scope of
 Wikidata) and M3 (runtime per step).
 
-**Status 2026-12-08:** M0–M10 complete (evidence in `docs/journal.md`,
+**Status 2026-12-08:** M11 (continuous operation, dependency security)
+built and accepted on fixture projects; the run on real projects over
+weeks is open (ADR-0031). M0–M10 complete (evidence in `docs/journal.md`,
 measurement data in `testbed/results/`). M10 result: one MCP server over
 a shared pool of all domains and the MemDerive agent memories, scope from
 access tokens, acceptance passed, E3-size load at 1–2 ms per read, and
@@ -249,6 +251,23 @@ Done 2026-12-08 (ADR-0030): all four acceptance points pass
 (`testbed/pool_acceptance.py`, `testbed/load_test.py`); additionally token
 auth over stdio and HTTP, `recall` for agent memory and the E5 transfer
 through the server.
+
+### M11 – Continuous operation: dependency security (Composer + npm)
+
+Content (ADR-0031): advisories of OSV (Packagist, npm) and FriendsOfPHP in
+public, lockfiles of local git checkouts in project scopes, exposure per
+lockfile, fan-out of public changes into project scopes, raw data over MCP
+(`record_observation`, capability `ingest`), an operating cycle with a
+latency log and a launchd schedule.
+
+Acceptance:
+- Version order and ranges identical to Composer and node-semver on every
+  version of the OSV exports. Done 2026-12-08.
+- Exposure equal to `composer audit` and `npm audit` on fixture projects.
+  Done 2026-12-08 (61/61, 81/81).
+- Real projects over at least four weeks: latency from publication to
+  claim, false alarms and misses against the audits per cycle, correct
+  retraction of withdrawn advisories. Open (needs the project list).
 
 ## Decisions that must be made before or during M0/M1
 

@@ -221,9 +221,29 @@ evidence.
   to the E5 hybrid context. A first version ranked with Postgres full text
   and lost 7.6 points – BM25 is part of the design, not a detail.
 
+### Continuous operation: dependency security – built (M11)
+
+Advisories for Composer and npm (OSV and FriendsOfPHP, ~242,000 records)
+live in public; the lockfiles of projects live in their project scopes; a
+derived exposure per lockfile says which advisories reach which locked
+versions, with the source lineages behind each
+([ADR-0031](docs/adr/0031-continuous-dependency-security.md)). A cycle
+pulls new advisories and lockfile commits and recomputes only what changed;
+a CI job can push its lockfile over MCP with a project token that may
+ingest.
+
+- **Same answers as the package managers**: on two fixture projects 61 of
+  61 `composer audit` findings and 81 of 81 `npm audit` findings, no extra
+  ones; version order and ranges identical to Composer and node-semver on
+  every version in the OSV exports.
+- **Public changes reach private claims** without breaking isolation:
+  each project recomputes under its own scope (fan-out, schema/030).
+- Open: the run on real projects over weeks.
+
 ## Status
 
-As of 2026-12-08: milestones M0–M10 done (core schema, Wikidata testbed,
+As of 2026-12-08: milestones M0–M10 done, M11 (continuous operation with
+dependency security) built and accepted on fixtures (core schema, Wikidata testbed,
 replay, MCP server with read sets, fault scenarios, value contracts,
 decision rules, gating, rollout, erasure, cascade ablation, security
 domain with bottleneck measurement, science domain with a model deriver

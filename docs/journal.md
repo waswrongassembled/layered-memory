@@ -650,3 +650,39 @@ texts rendered by the domain modules; all 1,503 prompts are byte-identical
 to the hybrid's, so the E5 result holds through the server without a new
 model run. Cost of BM25 in Python: recall 18 ms, but one server process
 saturates earlier (open question 30).
+
+## 2026-12-08 – M11: continuous operation with dependency security
+
+**Decisions** (with the user): use case dependency security, Composer +
+npm, lockfiles from local git checkouts (configured outside the repo), all
+advisories in public. ADR-0031.
+
+**Versions.** Lockfiles pin versions and OSV gives events, so an order is
+enough. Checked against the installed Composer 2.11 and npm's node-semver
+on every version of the OSV exports: 0 mismatches in order and ranges once
+Packagist bounds were read as Composer reads GHSA constraints (`>= X` and
+`< X` take `X-dev`) and branch aliases (`8.x-dev`) were normalised. OSV's
+own enumeration disagrees with Composer on 492 pre-release cases.
+
+**Fan-out.** A public advisory could not reach a project's exposure:
+jobs run under their event's scope with row-level security (ADR-0030).
+schema/030 lets a subscription fan out into descendant scopes, one job per
+scope, isolation kept.
+
+**Security review, twice.** (1) The first sync loaded only advisories of
+packages found in lockfiles – into public, so the selection leaked which
+packages some project uses. Decided: all ~242,000 advisories in public.
+(2) `record_observation` let any non-public token write and built the
+entity from the scope name; now the capability `ingest` (schema/031) and a
+project scope are required, and lockfiles count only in the job's own
+scope. Found on the way: `scripts/issue_token.py` passed scope and actor
+swapped since M10.
+
+**Acceptance.** Two fixture projects with old dependencies: `npm audit`
+81/81 at once; `composer audit` 46/61 – the 15 missing came only from
+FriendsOfPHP, which OSV does not import. Added as a source (COMPOSER range
+type, 55,999 cases against `Semver::satisfies`, 0 mismatches): 61/61, no
+extra findings. Initial load 33 s sync + 959,866 fan-out jobs in 379 s; a
+full cycle with network 40 s.
+
+Open: real projects and the run over weeks (#31).

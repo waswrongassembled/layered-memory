@@ -305,3 +305,20 @@
       fails instead of being split; derivers run per job scope.
     - The E5 transfer holds by construction (identical prompts) with one
       answer model; the open points of #29 remain.
+31. **M11 open points (2026-12-08, ADR-0031):**
+    - Real projects: the list of local checkouts
+      (`~/.config/layered-memory/projects.json`) and the target database
+      (`lm_pool` for the MCP server) are needed for the run over weeks.
+    - npm pre-releases: our ranges follow OSV (pre-releases ordered
+      normally, as `satisfies` with includePrerelease); plain `satisfies`
+      differs on 7,775 pre-release cases. Whether `npm audit` reports such
+      versions is untested (the fixtures lock no pre-releases).
+    - Initial load cost grows with the number of scopes (one fan-out job
+      per record and descendant scope: ~1 M jobs for 4 scopes, ~10 M for
+      40). Option: fan out only to scopes that hold input data of the
+      deriver.
+    - Severity: GHSA's level only; Drupal, FriendsOfPHP and malware
+      entries are UNKNOWN (CVSS vectors are not scored).
+    - No notification: new exposures are visible over MCP and in
+      `cycles.jsonl`, nobody is told.
+    - Review items still have no MCP tool for the reviewer (#30).

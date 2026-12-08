@@ -12,7 +12,8 @@ scope; only its SHA-256 is stored, with expiry and revocation
 HTTP (`mcp_server.py --http`): `Authorization: Bearer <token>` on every
 request, checked per request, so a revoked token stops working at once.
 The session reads as `lm_reader` with row-level security on its scope and
-the scope's ancestors.
+the scope's ancestors. A token may carry capabilities (`schema/031`, closed
+set): `ingest` allows `record_observation`; reading needs none.
 
 ## Reading
 
@@ -83,6 +84,17 @@ Status and checks of a proposal of the session's scope.
 After a task is finished: task, approach, result, success measure.
 Stored as an `episode` observation in the session's scope, content encrypted
 if it contains personal data.
+
+### `record_observation` (ADR-0031)
+`term`, `source`, `content`, `ref?`, `observed_at?`. Raw data (L0) into the
+session's own **project** scope, only with a token that has the capability
+`ingest`; never into public or an org. The term's ingest function (domain
+module, `INGEST`) parses and checks the content on the server – for
+`dep.lockfile` the text of a `composer.lock` or `package-lock.json`, with
+`source` = its path in the repository and `ref` = the commit. A new version
+supersedes the previous one of the same entity and the dependent claims are
+recomputed; the same content under the same ref is stored once.
+`observed_at` must not lie in the future.
 
 ### `report_contradiction`
 `version_id` + contradicting evidence (+ optional value and reason). Creates

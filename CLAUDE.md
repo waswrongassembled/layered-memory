@@ -41,7 +41,12 @@ E5/ADR-0029).
   scope or ancestors. A claim lives in the deepest scope of its inputs;
   derivers read under row-level security of the job's scope.
 - MCP: scope and actor only from an access token (stdio `LM_TOKEN`, HTTP
-  bearer); free text only in `recall` (state cards + raw observations).
+  bearer); free text only in `recall` (state cards + raw observations); raw
+  data only via `record_observation` into a project scope with the token
+  capability `ingest`.
+- Public changes reach project claims through fan-out subscriptions
+  (schema/030): one job per descendant scope, each reading under its own
+  scope. Public content must never be selected by private data.
 
 → `docs/architecture.md`, `docs/adr/`, `docs/mcp-interface.md`,
 `docs/validation.md`
@@ -137,8 +142,13 @@ make test-memderive    # MemDerive adapter smoke test, no network/model (part of
 # Screenshots for docs/img/: serve $LM_DATA_DIR/viz via `python -m http.server`
 # (file:// is blocked for Playwright), capture sections, stop the server.
 
-make deps-fetch      # M11: OSV exports Packagist + npm into $LM_DATA_DIR/deps (conditional GET)
-make deps-version-check # M11: Composer/npm version order + OSV ranges vs. php/composer and node-semver
+make deps-fetch      # M11: OSV exports Packagist + npm (conditional GET), FriendsOfPHP (git pull)
+make deps-version-check # M11: Composer/npm version order + OSV/FriendsOfPHP ranges vs. composer and node-semver
+make deps-db         # M11: new DB lm_deps (schema + deps ontology)
+make test-deps       # M11: smoke test, synthetic data + temporary git repos (part of make test)
+~/.venvs/layered-memory/bin/python testbed/deps/cycle.py --db dbname=lm_pool [--config F]  # one operating cycle
+~/.venvs/layered-memory/bin/python testbed/deps/audit_compare.py --db dbname=lm_deps --config F  # vs composer/npm audit
+~/.venvs/layered-memory/bin/python testbed/deps/launchd.py --db dbname=lm_pool --hours 6 [--install]  # schedule
 make pool-db         # M10: new DB lm_pool, schema + all four ontologies (ADR-0030)
 make pool-replay     # M10: Wikidata, science, MemDerive (scope per world), security into lm_pool + pool worker
 ~/.venvs/layered-memory/bin/python testbed/pool_acceptance.py   # M10 acceptance on a copy of lm_pool
@@ -147,7 +157,7 @@ make pool-replay     # M10: Wikidata, science, MemDerive (scope per world), secu
 
 # Access tokens (scope + actor come only from the token; printed once, stored as SHA-256;
 # never put a token into the repo, logs or chat)
-~/.venvs/layered-memory/bin/python scripts/issue_token.py --db dbname=lm_pool --scope <uuid> --actor <uuid> --label <text>
+~/.venvs/layered-memory/bin/python scripts/issue_token.py --db dbname=lm_pool --scope <uuid> --actor <uuid> --label <text> [--capability ingest]
 ~/.venvs/layered-memory/bin/python scripts/issue_token.py --db dbname=lm_pool --list   # or --revoke <id>
 
 # MCP server: stdio with LM_TOKEN, or streamable HTTP with a bearer token per request
@@ -174,7 +184,7 @@ order. New schema files and examples are tested automatically.
 | `testbed/mcp_server.py`, `testbed/mcp_core.py` | MCP server (stdio/HTTP, token auth) and its tools incl. `recall`, proposals, contradictions (ADR-0030) |
 | `testbed/review.py`, `testbed/pool.py` | Review pipeline for proposals (rule checkers); derivers of all domains for the pool worker |
 | `scripts/issue_token.py` | Issue, list, revoke access tokens |
-| `testbed/deps/` | M11 dependency security (Composer + npm): OSV exports, version order, lockfiles (ADR-0031) |
+| `testbed/deps/` | M11 dependency security (Composer + npm): OSV + FriendsOfPHP advisories, version order, lockfiles, exposure, cycle, launchd (ADR-0031) |
 | `docs/img/<testbed>/` | Screenshots of the view per testbed |
 | `docs/testbed-plan.md` | Testbeds, weaknesses, bottleneck measurement |
 | `docs/open-questions.md` | Open decisions |
