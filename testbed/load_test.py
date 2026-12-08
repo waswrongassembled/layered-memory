@@ -10,7 +10,8 @@ reads for a fixed time:
             100-fold domain 2 graph from E3, ADR-0025)
   pool      per request one of: query_claims(finding.target), query_claims
             (pkg.vulnerable), query_claims(place.population_density), recall
-            in a MemDerive world scope (lm_pool)
+            with the benchmark questions of one MemDerive world, in its
+            scope and with the adapter's parameters (lm_pool)
 
 Reports per concurrency level: operations per second and latency p50 / p95 /
 p99 per tool. Run without other load on the Postgres instance (CLAUDE.md).
@@ -84,16 +85,16 @@ def workload(name, dsn):
         pools = {"finding.target": subjects(dsn, "finding.target"),
                  "pkg.vulnerable": subjects(dsn, "pkg.vulnerable"),
                  "place.population_density": subjects(dsn, "place.population_density")}
-        with psycopg.connect(dsn) as conn, conn.cursor() as cur:
-            cur.execute("""select payload->'raw'->>'text' from observations where scope_id = %s
-                            order by md5(id::text) limit 500""", (scope,))
-            texts = [r[0] for r in cur.fetchall()]
+        import harness
+        # the benchmark's own questions for this world (needs LM_DATA_DIR), as the adapter asks them
+        texts = [q["question"] for q in harness.load_world("tripops_w2")["queries"]]
 
         def op(s, rng):
             kind = rng.choice(list(pools) + ["recall"])
             t0 = time.perf_counter()
             if kind == "recall":
-                s.recall(rng.choice(texts), k_cards=5, k_observations=10, group_by="session", within="own")
+                s.recall(rng.choice(texts), k_cards=5, k_observations=10, group_by="session", within="own",
+                         terms=["md.state"])
             else:
                 s.query_claims(kind, rng.choice(pools[kind]))
             return [(kind if kind == "recall" else f"query_claims:{kind}", time.perf_counter() - t0)]

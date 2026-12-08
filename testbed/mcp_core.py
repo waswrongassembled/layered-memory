@@ -300,27 +300,36 @@ class Session:
             base = f"""o.kind <> 'retraction' and observation_is_current(o.id)
                        and {self._scope_filter(within, 'o')}"""
             if group_by:
+                # Two steps: the groups with a hit first, then all their observations in one
+                # scan. A join on the hit groups was planned as a nested loop (the full-text
+                # estimate is 1 row) and rescanned the scope once per group (M10 load test).
+                hits = self._read(f"""
+                    with q as (select {tsq} as q)
+                    select distinct o.scope_id::text as scope_id, o.payload->>%(g)s as grp
+                      from q, observations o
+                     where {FTS.format(col='o.payload')} @@ q.q and o.payload ? %(g)s and {base}""", args)
+                args["hit_scopes"] = sorted({h["scope_id"] for h in hits})
+                args["hit_keys"] = [f"{h['scope_id']}|{h['grp']}" for h in hits]
+            if group_by and hits:
                 observations = self._read(f"""
                     with q as (select {tsq} as q),
-                    hit as (select distinct o.scope_id, o.payload->>%(g)s as grp
-                              from q, observations o
-                             where {FTS.format(col='o.payload')} @@ q.q and o.payload ? %(g)s and {base}),
-                    doc as (select h.grp, o.scope_id, max(o.observed_at) as last_observed,
+                    doc as (select o.payload->>%(g)s as grp, o.scope_id, max(o.observed_at) as last_observed,
                                    jsonb_agg(jsonb_build_object('id', o.id, 'term', o.term_id,
                                              'observed_at', o.observed_at, 'lineage', o.lineage_key,
                                              'payload', o.payload) order by o.observed_at, o.id) as items,
                                    {FTS.format(col='jsonb_agg(o.payload)')} as tsv
-                              from hit h join observations o on o.payload->>%(g)s = h.grp
-                                                          and o.scope_id = h.scope_id
-                             where {base}
-                             group by h.grp, o.scope_id)
+                              from observations o
+                             where o.scope_id = any(%(hit_scopes)s::uuid[])
+                               and o.scope_id::text || '|' || (o.payload->>%(g)s) = any(%(hit_keys)s)
+                               and {base}
+                             group by 1, 2)
                     select grp as "group", last_observed, ts_rank_cd(tsv, q.q, 1) as rank,
                            (select jsonb_agg(x) from (select x from jsonb_array_elements(items) x
                                                        limit %(max_group)s) y) as observations
                       from doc, q
                      where (%(until)s::timestamptz is null or last_observed <= %(until)s::timestamptz)
                      order by rank desc, last_observed desc limit %(k_obs)s""", args)
-            else:
+            elif not group_by:
                 observations = self._read(f"""
                     with q as (select {tsq} as q)
                     select o.id, o.term_id as term, o.observed_at, o.lineage_key as lineage, o.payload,

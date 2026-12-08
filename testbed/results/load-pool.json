@@ -1,0 +1,109 @@
+{
+ "db": "lm_pool",
+ "workload": "pool",
+ "observations": 21529,
+ "claim_versions": 490491,
+ "edges": 3352614,
+ "db_bytes": 3022740503,
+ "levels": [
+  {
+   "concurrency": 1,
+   "seconds": 30.0,
+   "ops": 3278,
+   "ops_per_s": 109.3,
+   "errors": [],
+   "tools": {
+    "query_claims:finding.target": {
+     "n": 828,
+     "p50_ms": 1.55,
+     "p95_ms": 1.95,
+     "p99_ms": 3.78
+    },
+    "query_claims:pkg.vulnerable": {
+     "n": 821,
+     "p50_ms": 1.72,
+     "p95_ms": 3.77,
+     "p99_ms": 4.92
+    },
+    "query_claims:place.population_density": {
+     "n": 807,
+     "p50_ms": 1.48,
+     "p95_ms": 1.71,
+     "p99_ms": 1.88
+    },
+    "recall": {
+     "n": 822,
+     "p50_ms": 31.71,
+     "p95_ms": 34.55,
+     "p99_ms": 34.89
+    }
+   }
+  },
+  {
+   "concurrency": 4,
+   "seconds": 30.0,
+   "ops": 11673,
+   "ops_per_s": 388.5,
+   "errors": [],
+   "tools": {
+    "query_claims:finding.target": {
+     "n": 2884,
+     "p50_ms": 1.55,
+     "p95_ms": 3.56,
+     "p99_ms": 5.0
+    },
+    "query_claims:pkg.vulnerable": {
+     "n": 2934,
+     "p50_ms": 1.74,
+     "p95_ms": 3.83,
+     "p99_ms": 5.05
+    },
+    "query_claims:place.population_density": {
+     "n": 2964,
+     "p50_ms": 1.48,
+     "p95_ms": 3.55,
+     "p99_ms": 4.69
+    },
+    "recall": {
+     "n": 2891,
+     "p50_ms": 35.48,
+     "p95_ms": 40.62,
+     "p99_ms": 44.12
+    }
+   }
+  },
+  {
+   "concurrency": 16,
+   "seconds": 30.1,
+   "ops": 20825,
+   "ops_per_s": 692.8,
+   "errors": [],
+   "tools": {
+    "query_claims:finding.target": {
+     "n": 5235,
+     "p50_ms": 2.77,
+     "p95_ms": 7.65,
+     "p99_ms": 11.08
+    },
+    "query_claims:pkg.vulnerable": {
+     "n": 5193,
+     "p50_ms": 3.14,
+     "p95_ms": 8.14,
+     "p99_ms": 11.55
+    },
+    "query_claims:place.population_density": {
+     "n": 5211,
+     "p50_ms": 2.68,
+     "p95_ms": 7.51,
+     "p99_ms": 10.81
+    },
+    "recall": {
+     "n": 5186,
+     "p50_ms": 81.65,
+     "p95_ms": 99.28,
+     "p99_ms": 111.0
+    }
+   }
+  }
+ ]
+}

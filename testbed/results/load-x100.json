@@ -1,0 +1,73 @@
+{
+ "db": "lm_sec_x100",
+ "workload": "security",
+ "observations": 135400,
+ "claim_versions": 1335206,
+ "edges": 6731607,
+ "db_bytes": 6091971607,
+ "levels": [
+  {
+   "concurrency": 1,
+   "seconds": 30.0,
+   "ops": 17840,
+   "ops_per_s": 594.5,
+   "errors": [],
+   "tools": {
+    "get_provenance": {
+     "n": 8920,
+     "p50_ms": 0.95,
+     "p95_ms": 4.38,
+     "p99_ms": 6.08
+    },
+    "query_claims": {
+     "n": 8920,
+     "p50_ms": 1.74,
+     "p95_ms": 3.0,
+     "p99_ms": 5.33
+    }
+   }
+  },
+  {
+   "concurrency": 4,
+   "seconds": 30.0,
+   "ops": 102666,
+   "ops_per_s": 3421.8,
+   "errors": [],
+   "tools": {
+    "get_provenance": {
+     "n": 51333,
+     "p50_ms": 0.71,
+     "p95_ms": 2.04,
+     "p99_ms": 2.76
+    },
+    "query_claims": {
+     "n": 51333,
+     "p50_ms": 1.32,
+     "p95_ms": 2.21,
+     "p99_ms": 2.81
+    }
+   }
+  },
+  {
+   "concurrency": 16,
+   "seconds": 30.0,
+   "ops": 65944,
+   "ops_per_s": 2197.2,
+   "errors": [],
+   "tools": {
+    "get_provenance": {
+     "n": 32972,
+     "p50_ms": 5.41,
+     "p95_ms": 22.54,
+     "p99_ms": 27.52
+    },
+    "query_claims": {
+     "n": 32972,
+     "p50_ms": 6.4,
+     "p95_ms": 8.56,
+     "p99_ms": 9.74
+    }
+   }
+  }
+ ]
+}
