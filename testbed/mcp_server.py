@@ -50,10 +50,10 @@ class DbTokenVerifier:
 
     async def verify_token(self, token: str) -> AccessToken | None:
         try:
-            actor, scope = mcp_core.authenticate(DSN, token)
+            actor, scope, caps = mcp_core.authenticate_full(DSN, token)
         except PermissionError:
             return None
-        return AccessToken(token=token, client_id=actor, scopes=[], subject=actor, claims={"lm_scope": scope})
+        return AccessToken(token=token, client_id=actor, scopes=caps, subject=actor, claims={"lm_scope": scope})
 
 
 def build(http_url: str | None = None) -> MCPServer:
@@ -78,7 +78,7 @@ def session() -> mcp_core.Session:
     with _lock:
         s = _sessions.get(key)
         if s is None:
-            s = (mcp_core.Session(DSN, scope, actor) if at is not None
+            s = (mcp_core.Session(DSN, scope, actor, at.scopes or []) if at is not None
                  else mcp_core.Session.from_token(DSN, os.environ["LM_TOKEN"]))
             _sessions[key] = s
     return s

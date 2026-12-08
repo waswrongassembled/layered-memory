@@ -129,20 +129,26 @@ def to_json(v):
 
 def authenticate(dsn, token):
     """(actor_id, scope_id) for a valid token, else PermissionError."""
+    return authenticate_full(dsn, token)[:2]
+
+
+def authenticate_full(dsn, token):
+    """(actor_id, scope_id, capabilities) for a valid token (schema/031)."""
     import psycopg
 
     with psycopg.connect(dsn, autocommit=True) as conn, conn.cursor() as cur:
-        cur.execute("select actor_id, scope_id from authenticate_token(%s)", (token,))
+        cur.execute("select actor_id, scope_id, capabilities from authenticate_token(%s)", (token,))
         row = cur.fetchone()
     if row is None:
         raise PermissionError("invalid, expired or revoked token")
-    return str(row[0]), str(row[1])
+    return str(row[0]), str(row[1]), list(row[2] or [])
 
 
 class Session:
-    def __init__(self, dsn, scope_id, actor_id):
+    def __init__(self, dsn, scope_id, actor_id, capabilities=()):
         import psycopg
 
+        self.capabilities = set(capabilities)
         self.scope_id = str(scope_id)
         self.actor_id = str(actor_id)
         self.reader = psycopg.connect(dsn, autocommit=True)
@@ -162,8 +168,8 @@ class Session:
 
     @classmethod
     def from_token(cls, dsn, token):
-        actor, scope = authenticate(dsn, token)
-        return cls(dsn, scope, actor)
+        actor, scope, capabilities = authenticate_full(dsn, token)
+        return cls(dsn, scope, actor, capabilities)
 
     def close(self):
         self.reader.close()
@@ -540,13 +546,19 @@ class Session:
         return {"episode_id": ep, "read_set_edges": n}
 
     def record_observation(self, term, source, content, ref=None, observed_at=None):
-        """Raw data (L0) into the session's own scope, never public: the term's
+        """Raw data (L0) into the session's own project scope (token capability
+        'ingest', schema/031), never public or an org: the term's
         ingest function from the domain modules (INGEST) parses and checks the
         content, so a client cannot store a malformed payload. Supersedes the
         current observation of the same entity in this scope; the same content
         under the same ref is stored once (deterministic id)."""
-        if self.scope_kind == "public":
-            raise PermissionError("raw data is not recorded into the public scope over MCP")
+        if self.scope_kind != "project":
+            raise PermissionError("raw data is recorded only into a project scope")
+        if "ingest" not in self.capabilities:
+            raise PermissionError("this token may not record raw data (capability 'ingest')")
+        if observed_at is not None and _instant(observed_at) > _dt.datetime.now(_dt.timezone.utc) + \
+                _dt.timedelta(minutes=5):
+            raise ValueError("observed_at lies in the future")
         ingest = ingest_functions().get(term)
         if ingest is None:
             raise ValueError(f"term {term} takes no raw data over MCP (ingest terms: {sorted(ingest_functions())})")

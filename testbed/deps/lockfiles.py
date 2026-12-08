@@ -107,9 +107,10 @@ def history(repo, path, since):
 
 def current_lockfiles(conn):
     with conn.cursor() as cur:
-        cur.execute("""select payload->>'entity', id::text, payload->>'commit', payload from observations o
+        cur.execute("""select scope_id::text, payload->>'entity', id::text, payload->>'commit', payload
+                         from observations o
                         where term_id = 'dep.lockfile' and observation_is_current(o.id)""")
-        return {e: (i, c, p) for e, i, c, p in cur.fetchall()}
+        return {(sc, e): (i, c, p) for sc, e, i, c, p in cur.fetchall()}
 
 
 def plan_project(org, project, current, git_history=history, lockfiles=tracked_lockfiles):
@@ -120,7 +121,7 @@ def plan_project(org, project, current, git_history=history, lockfiles=tracked_l
     for path in lockfiles(repo):
         ecosystem = LOCKFILES[Path(path).name]
         entity = f"{key}/{path}"
-        prev = current.get(entity)
+        prev = current.get((scope, entity))
         commits = git_history(repo, path, project.get("since", DEFAULT_SINCE))
         if prev is not None:  # continue after the last loaded commit
             loaded = [c for c, _, _ in commits]

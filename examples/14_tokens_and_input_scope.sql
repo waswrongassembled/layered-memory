@@ -28,7 +28,7 @@ end $$;
 \echo '== lm_reader cannot see tokens or issue them'
 do $$ begin
     assert not has_table_privilege('lm_reader', 'access_tokens', 'select'), 'reader reads tokens';
-    assert not has_function_privilege('lm_reader', 'issue_access_token(uuid,uuid,text,interval)', 'execute');
+    assert not has_function_privilege('lm_reader', 'issue_access_token(uuid,uuid,text,interval,text[])', 'execute');
 end $$;
 
 \echo '== Claim scope = deepest input scope'

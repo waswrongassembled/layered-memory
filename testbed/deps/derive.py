@@ -137,6 +137,11 @@ INGEST = {"dep.lockfile": ingest_lockfile}
 # pure compute
 # ---------------------------------------------------------------------------
 
+def _label_rank(ident):
+    """Group label: a CVE first, then a GHSA id, then any other id (stable: min)."""
+    return (0 if ident.startswith("CVE-") else 1 if ident.startswith("GHSA-") else 2, ident)
+
+
 def _groups(records):
     """Union of advisories that share an id or alias -> {advisory id: label}."""
     parent = {}
@@ -157,7 +162,7 @@ def _groups(records):
     members = defaultdict(set)
     for x in list(parent):
         members[find(x)].add(x)
-    label = {root: min(ids) for root, ids in members.items()}
+    label = {root: min(ids, key=_label_rank) for root, ids in members.items()}
     return {r["id"]: label[find(r["id"])] for r in records}
 
 
@@ -220,11 +225,20 @@ def _observation(conn, oid):
         return cur.fetchone()
 
 
+# Lockfiles count only in the job's own scope, never in an ancestor: an org
+# token must not be able to place a lockfile that a project's job would take
+# for the project's own (security review of M11). Without app.scope (owner
+# connection, e.g. the loss-free recomputation) entities are unique per scope.
+OWN_SCOPE = ("(nullif(current_setting('app.scope', true), '') is null"
+             " or o.scope_id = nullif(current_setting('app.scope', true), '')::uuid)")
+
+
 def lockfiles_with(conn, packages):
     with conn.cursor() as cur:
         cur.execute("""select distinct payload->>'entity' from observations o
                         where term_id = 'dep.lockfile' and kind = 'source' and observation_is_current(o.id)
-                          and payload->'packages' ?| %s""", (list(packages),))
+                          and {OWN_SCOPE} and payload->'packages' ?| %s""".format(OWN_SCOPE=OWN_SCOPE),
+                    (list(packages),))
         return sorted(r[0] for r in cur.fetchall())
 
 
@@ -232,8 +246,8 @@ def current_lockfile(conn, entity):
     with conn.cursor() as cur:
         cur.execute("""select id::text, payload from observations o
                         where term_id = 'dep.lockfile' and kind = 'source' and payload->>'entity' = %s
-                          and observation_is_current(o.id)
-                        order by observed_at desc limit 1""", (entity,))
+                          and observation_is_current(o.id) and {OWN_SCOPE}
+                        order by observed_at desc limit 1""".format(OWN_SCOPE=OWN_SCOPE), (entity,))
         r = cur.fetchone()
         return {"id": r[0], "payload": r[1]} if r else None
 

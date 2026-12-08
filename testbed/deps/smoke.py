@@ -17,7 +17,9 @@ the worker until idle:
   4. project a upgrades acme/lib past the fix -> CVE-1 gone for a, still in b
   5. CI of project b pushes a fixed lockfile over MCP (record_observation
      with b's token) -> b no longer exposed; b cannot read a's exposure;
-     malformed content, other terms and a public token are refused
+     malformed content, other terms, a future observed_at, a public, an org
+     and a read-only token are refused; an org-scope lockfile with the same
+     entity does not count for project b
 Every step: claims equal a recomputation from current L0 (loss-free), every
 claim input is a current observation, project b's job cannot see project a's
 lockfiles (row-level security), a rerun inserts nothing.
@@ -104,24 +106,37 @@ def commit(repo, files, when):
     run("git", "-C", str(repo), "commit", "-q", "-m", "lock", env=env)
 
 
+def project_scopes(conn):
+    with conn.cursor() as cur:
+        cur.execute("select id::text from scopes where kind = 'project'")
+        return [r[0] for r in cur.fetchall()]
+
+
 def exposures(conn):
+    """Exposure claims of the project scopes, by subject."""
     with conn.cursor() as cur:
         cur.execute("""select c.subject, cv.value, cv.id::text, c.scope_id::text from claims c
                          join claim_versions cv on cv.claim_id = c.id
-                        where c.term_id = 'dep.exposure' and cv.status in ('active','contested')""")
+                        where c.term_id = 'dep.exposure' and cv.status in ('active','contested')
+                          and c.scope_id = any(%s::uuid[])""", (project_scopes(conn),))
         return {s: {"value": v, "version": i, "scope": sc} for s, v, i, sc in cur.fetchall()}
 
 
 def recompute(conn):
-    """Loss-free reference: exposure straight from current L0 (owner)."""
+    """Loss-free reference: exposure straight from current L0, per project
+    scope (app.scope set on the owner connection limits the lockfile lookup)."""
     out = {}
     with conn.cursor() as cur:
-        cur.execute("""select distinct payload->>'entity' from observations o
-                        where term_id = 'dep.lockfile' and kind = 'source' and observation_is_current(o.id)""")
-        for (entity,) in cur.fetchall():
-            lock = derive.current_lockfile(conn, entity)
-            r = derive.compute_exposure(None, lock, derive.advisories_for(conn, lock["payload"]["packages"]))
-            out[entity] = r.value
+        for scope in project_scopes(conn):
+            cur.execute("select set_config('app.scope', %s, false)", (scope,))
+            cur.execute("""select distinct payload->>'entity' from observations o
+                            where term_id = 'dep.lockfile' and kind = 'source' and scope_id = %s
+                              and observation_is_current(o.id)""", (scope,))
+            for (entity,) in cur.fetchall():
+                lock = derive.current_lockfile(conn, entity)
+                r = derive.compute_exposure(None, lock, derive.advisories_for(conn, lock["payload"]["packages"]))
+                out[entity] = r.value
+        cur.execute("select set_config('app.scope', '', false)")
     return out
 
 
@@ -214,9 +229,17 @@ def main():
             with conn.cursor() as cur:
                 cur.execute("""insert into actors (id, kind, display_name) values
                                ('00000000-0000-0000-0010-0000000000e1', 'service', 'ci') on conflict do nothing""")
-                cur.execute("select issue_access_token('00000000-0000-0000-0010-0000000000e1', %s, 'smoke ci')",
+                cur.execute("""select issue_access_token('00000000-0000-0000-0010-0000000000e1', %s, 'smoke ci',
+                                                         interval '1 hour', array['ingest'])""",
                             (lockfiles.project_scope("demo", "b"),))
                 tok_b = cur.fetchone()[0]
+                cur.execute("select issue_access_token('00000000-0000-0000-0010-0000000000e1', %s, 'smoke read')",
+                            (lockfiles.project_scope("demo", "b"),))
+                tok_b_read = cur.fetchone()[0]
+                cur.execute("""select issue_access_token('00000000-0000-0000-0010-0000000000e1', %s, 'smoke org',
+                                                         interval '1 hour', array['ingest'])""",
+                            (lockfiles.org_scope("demo"),))
+                tok_org = cur.fetchone()[0]
                 cur.execute("select issue_access_token('00000000-0000-0000-0010-0000000000e1', %s, 'smoke public')",
                             (derive.SCOPE_PUBLIC,))
                 tok_pub = cur.fetchone()[0]
@@ -234,18 +257,43 @@ def main():
                     raise AssertionError("bad record accepted")
                 except ValueError:
                     pass
-            sp = mcp_core.Session.from_token(f"dbname={DB}", tok_pub)
-            closers.append(sp.close)
             try:
-                sp.record_observation("dep.lockfile", "composer.lock", composer_lock("1.0.0"))
-                raise AssertionError("raw data recorded into public")
-            except PermissionError:
+                sb.record_observation("dep.lockfile", "composer.lock", composer_lock("1.0.0"),
+                                      observed_at="2999-01-01T00:00:00Z")
+                raise AssertionError("future observed_at accepted")
+            except ValueError:
                 pass
+            for tok, what in ((tok_pub, "public"), (tok_b_read, "token without ingest"), (tok_org, "org scope")):
+                sx = mcp_core.Session.from_token(f"dbname={DB}", tok)
+                closers.append(sx.close)
+                try:
+                    sx.record_observation("dep.lockfile", "composer.lock", composer_lock("1.0.0"))
+                    raise AssertionError(f"raw data recorded by {what}")
+                except PermissionError:
+                    pass
+            # an org-scope lockfile with the entity of project b's lockfile must not count for b
+            with conn.cursor() as cur:
+                cur.execute("""insert into observations (scope_id, kind, term_id, payload, lineage_key, recorded_by)
+                               values (%s, 'source', 'dep.lockfile', %s::jsonb, 'repo:spoof',
+                                       '00000000-0000-0000-0001-000000000022')""",
+                            (lockfiles.org_scope("demo"),
+                             json.dumps(derive.lockfile_payload("b", "composer.lock", "Packagist", "spoof",
+                                                                composer_lock("1.0.0")))))
             run(PY, str(HERE.parent / "worker.py"), "--db", f"dbname={DB}", "--domain", "deps", "--until-idle")
             ex = check_step(conn, 5, cfg)
             assert vulns(ex, b_c) == {} and ex[b_c]["value"]["commit"] == "ci-1", ex[b_c]["value"]
+            assert ex[b_c]["scope"] == lockfiles.project_scope("demo", "b")
+            with conn.cursor() as cur:  # the spoofed lockfile only yields a claim in the org's own scope
+                cur.execute("""select count(*) from claims c join claim_versions cv on cv.claim_id = c.id
+                                where c.term_id = 'dep.exposure' and c.subject = %s and c.scope_id = %s
+                                  and cv.status = 'active' and cv.value->>'commit' = 'spoof'""",
+                            (b_c, lockfiles.org_scope("demo")))
+                assert cur.fetchone()[0] == 1
+            # b also sees claims of its ancestor org (scope model); its own claim is the CI one.
+            # Lockfiles enter only project scopes (record_observation, lockfiles.py); the spoofed
+            # org lockfile above needs the database owner.
             rows = sb.query_claims("dep.exposure", b_c)
-            assert len(rows) == 1 and rows[0]["value"]["commit"] == "ci-1", rows
+            assert ex[b_c]["version"] in {r["version_id"] for r in rows}, rows
             assert sb.query_claims("dep.exposure", a_c) == [], "project b reads project a's exposure"
 
             assert lockfiles.fetch(conn, cfg).get("inserted", 0) == 0, "lockfile rerun inserted"
