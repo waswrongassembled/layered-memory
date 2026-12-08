@@ -9,12 +9,17 @@ propose_claim / report_contradiction (mcp_core) store a proposal, then
   2. evaluate_proposal (schema/027) decides: rejected, needs_review or
      accepted (contradictions always end in review).
 
-Checkers are rules over data already in the pool. A term with
+Checkers only rate evidence the proposer can see and only read claims of
+the proposal's scope and its ancestors (schema/029): a proposal must not
+work as an oracle on other scopes. Checkers are rules over data already in
+the pool. A term with
 `evidence_check` but no registered checker gets no verdict, so its
 proposals go to review ("evidence_unchecked") – never accepted unchecked.
 """
 
 from __future__ import annotations
+
+import uuid
 
 ACCEPTOR = ("proposal_accept", "1")
 
@@ -23,6 +28,20 @@ def _deriver_id(cur, name, version, kind):
     cur.execute("""insert into derivers (name, version, kind) values (%s, %s, %s)
                    on conflict (name, version) do nothing""", (name, version, kind))
     cur.execute("select id from derivers where name = %s and version = %s", (name, version))
+    return cur.fetchone()[0]
+
+
+def _visible(cur, evidence, scope):
+    """Is the cited observation or claim version in the scope or an ancestor?"""
+    table = {"observation": "observations", "claim_version": "claim_versions"}.get(evidence.get("kind"))
+    if table is None:
+        return False
+    try:
+        ident = uuid.UUID(str(evidence.get("id")))
+    except ValueError:
+        return False
+    cur.execute(f"""select exists (select 1 from {table} where id = %s
+                                     and scope_id in (select scope_ancestors(%s)))""", (ident, scope))
     return cur.fetchone()[0]
 
 
@@ -35,7 +54,10 @@ def finding_target_checker(cur, proposal, evidence):
     cur.execute("""select cv.value from observations o
                      join claims c on c.term_id = 'paper.claim' and c.subject = o.payload->>'entity'
                      join claim_versions cv on cv.claim_id = c.id and cv.status in ('active','contested')
-                    where o.id = %s and o.term_id = 'paper.work'""", (evidence.get("id"),))
+                    where o.id = %s and o.term_id = 'paper.work'
+                      and o.scope_id in (select scope_ancestors(%s))
+                      and c.scope_id in (select scope_ancestors(%s))""",
+                (evidence.get("id"), proposal["scope"], proposal["scope"]))
     row = cur.fetchone()
     ok = row is not None and {"symbol": proposal["subject"], "role": role} in (row[0].get("targets") or [])
     return "supports" if ok else "not_supports"
@@ -47,13 +69,13 @@ CHECKERS = {"finding.target": [("finding_target_check", "1", finding_target_chec
 
 def review(conn, proposal_id) -> dict:
     with conn.cursor() as cur:
-        cur.execute("""select p.id, p.term_id, p.subject, p.value, p.evidence, p.kind,
+        cur.execute("""select p.id, p.term_id, p.subject, p.value, p.evidence, p.kind, p.scope_id,
                               coalesce(tc.evidence_check, false)
                          from proposals p left join term_contracts tc on tc.term_id = p.term_id
                         where p.id = %s""", (proposal_id,))
-        pid, term, subject, value, evidence, kind, check = cur.fetchone()
-        proposal = {"id": pid, "term": term, "subject": subject, "value": value, "kind": kind}
-        if check:
+        pid, term, subject, value, evidence, kind, scope, check = cur.fetchone()
+        proposal = {"id": pid, "term": term, "subject": subject, "value": value, "kind": kind, "scope": scope}
+        if check and all(_visible(cur, e, scope) for e in evidence or []):
             for name, version, fn in CHECKERS.get(term, []):
                 checker = _deriver_id(cur, name, version, "rule")
                 for i, e in enumerate(evidence or []):

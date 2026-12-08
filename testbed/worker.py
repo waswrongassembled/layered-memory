@@ -61,6 +61,14 @@ class Worker:
     def __init__(self, conn, worker_id="w1", lease="5 minutes", crash_in_job=None, derivers=None,
                  batch=None):
         self.conn = conn
+        # Derivers read through a second connection as lm_reader with the job's
+        # scope (row-level security, schema/029, ADR-0030): a derivation only
+        # sees its scope and the scope's ancestors, never another tenant's data.
+        import psycopg
+        self.read_conn = psycopg.connect(conn.info.dsn, autocommit=True)
+        with self.read_conn.cursor() as cur:
+            cur.execute("set role lm_reader")
+        self._read_scope = None
         self.dv = derivers or dv
         self.batch = batch  # weakness 8: up to N jobs of one depth per transaction, each target once
         self._single = 0  # after a failed batch: process this many jobs one by one
@@ -75,6 +83,28 @@ class Worker:
                                          "reads_provenance": r[4]}
                              for r in cur.fetchall()}
         conn.commit()
+
+    def close(self):
+        if not self.read_conn.closed:
+            self.read_conn.close()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:  # interpreter shutdown
+            pass
+
+    def use_scope(self, job_id=None, scope=None):
+        """Point the deriver connection at the scope of a job."""
+        if scope is None:
+            with self.conn.cursor() as cur:
+                cur.execute("select scope_id from jobs where id = %s", (job_id,))
+                scope = str(cur.fetchone()[0])
+        if scope != self._read_scope:
+            with self.read_conn.cursor() as cur:
+                cur.execute("select set_config('app.scope', %s, false)", (scope,))
+            self._read_scope = scope
+        return scope
 
     # -- loop ------------------------------------------------------------
     def route(self, limit=1000):
@@ -156,16 +186,18 @@ class Worker:
         try:
             todo = {}  # (deriver id, target) -> (deriver, trigger)
             for job_id, deriver_id, target_claim, trigger_ref, reason, _ in keep:
+                self.use_scope(job_id)
                 if reason == "rollout":
                     self.process(job_id, deriver_id, target_claim, trigger_ref, reason, depth)
                     continue
                 for tgt, deriver in self.job_targets(deriver_id, target_claim, trigger_ref):
-                    key = (str(deriver_id), tgt)
+                    key = (str(deriver_id), tgt, self._read_scope)
                     if key in todo:
                         self.stats["batched_duplicate"] += 1
                     else:
                         todo[key] = (deriver, trigger_ref)
-            for (deriver_id, tgt), (deriver, trigger_ref) in todo.items():
+            for (deriver_id, tgt, scope), (deriver, trigger_ref) in todo.items():
+                self.use_scope(scope=scope)
                 self.derive_and_write(deriver, deriver_id, tgt, trigger_ref)
             with self.conn.cursor() as cur:
                 for r in keep:
@@ -201,7 +233,7 @@ class Worker:
             if cur.fetchone()[0] is not None:
                 self.stats["skipped_equivalent_trigger"] += 1
                 return []
-        return [(t, deriver) for t in deriver.targets(self.conn, kind, trigger_ref)]
+        return [(t, deriver) for t in deriver.targets(self.read_conn, kind, trigger_ref)]
 
     def run_forever(self):
         """LISTEN outbox as wake-up call, polling every 5 s as fallback."""
@@ -233,12 +265,13 @@ class Worker:
 
     # -- one job ---------------------------------------------------------
     def process(self, job_id, deriver_id, target_claim, trigger_ref, reason, depth):
+        self.use_scope(job_id)
         if reason == "rollout":
             # Existing data: the trigger can be a carried-forward version,
             # the equivalence check does not apply here (#22)
             meta = self.derivers[str(deriver_id)]
             deriver = self.dv.BY_KEY.get((meta["name"], meta["version"])) or self.dv.BY_NAME[meta["name"]]
-            for tgt in deriver.targets(self.conn, self.ref_kind(trigger_ref), trigger_ref):
+            for tgt in deriver.targets(self.read_conn, self.ref_kind(trigger_ref), trigger_ref):
                 key = (str(deriver_id), tgt)
                 if key in self.rolled_out:
                     self.stats["rollout_duplicate"] += 1
@@ -255,33 +288,32 @@ class Worker:
             return "observation" if cur.fetchone()[0] else "claim_version"
 
     def current_version(self, tgt, scope):
-        """Current version of the target in the given scope; scope None: in the
-        scope of the claim that exists (the deriver returned no result, so
-        there are no inputs to place it; targets are unique per subject in
-        practice, ADR-0030)."""
+        """Current version of the target in the given scope."""
         with self.conn.cursor() as cur:
             cur.execute("""select c.id, cv.id, cv.status, cv.value, dr.input_fingerprint, dr.deriver_id
                              from claims c
                              join claim_versions cv on cv.claim_id = c.id
                                   and cv.status in ('active','stale','contested')
                              join derivation_runs dr on dr.id = cv.derivation_run_id
-                            where (%s::uuid is null or c.scope_id = %s::uuid) and c.term_id = %s and c.subject = %s
-                              and c.conditions = %s::jsonb
-                            order by c.scope_id = %s::uuid desc limit 1""",
-                        (scope, scope, tgt.term, tgt.subject, json.dumps(tgt.conditions_dict), self.dv.SCOPE_PUBLIC))
+                            where c.scope_id = %s and c.term_id = %s and c.subject = %s
+                              and c.conditions = %s::jsonb""",
+                        (scope, tgt.term, tgt.subject, json.dumps(tgt.conditions_dict)))
             return cur.fetchone()
 
     def claim_scope(self, inputs):
         """A derived claim lives in the deepest scope of its inputs (schema/027):
-        public inputs give a public claim, agent memory stays in its project."""
+        public inputs give a public claim, agent memory stays in its project.
+        Inputs are read under the job's scope, so this scope lies on the job
+        scope's path to the root; without inputs: the job's scope."""
         with self.conn.cursor() as cur:
             cur.execute("select input_scope(%s)", (jsonb(inputs),))
-            return str(cur.fetchone()[0] or self.dv.SCOPE_PUBLIC)
+            return str(cur.fetchone()[0] or self._read_scope)
 
     def derive_and_write(self, deriver, deriver_id, tgt, trigger_ref):
-        result = deriver.derive(self.conn, tgt)
+        result = deriver.derive(self.read_conn, tgt)
         self.stats["computed"] += 1
-        scope = self.claim_scope(result.inputs) if result is not None else None
+        # no result: retract only in the job's own scope, never across scopes
+        scope = self.claim_scope(result.inputs) if result is not None else self._read_scope
         current = self.current_version(tgt, scope)
         cur = self.conn.cursor()
 
