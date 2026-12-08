@@ -1,15 +1,21 @@
-"""Kern des MCP-Servers (Roadmap M4), unabhängig vom Transport testbar.
+"""Core of the MCP server (roadmap M4, completed in M10), testable without a
+transport.
 
-Zwei Verbindungen je Sitzung:
-  reader  SET ROLE lm_reader + app.scope aus der Sitzung → RLS greift,
-          Modelle sehen nur ihren Scope und dessen Vorfahren (ADR-0008).
-  writer  Eigentümer-Verbindung, nur für Read-Set-Protokoll und Episoden
-          (Schwachstelle 6). Kein Werkzeug schreibt Aussagen direkt.
+Two connections per session:
+  reader  SET ROLE lm_reader + app.scope of the session → row-level security
+          applies, models only see their scope and its ancestors (ADR-0008).
+  writer  owner connection, only for authentication, the read-set log,
+          episodes and proposals (weakness 6). No tool writes a claim
+          directly; proposals go through the review pipeline (review.py).
 
-Werkzeuge nach docs/mcp-interface.md: query_claims, get_provenance,
-get_history, get_observations, list_terms, record_episode,
-list_affected_episodes. Vorschläge (propose_claim, report_contradiction)
-folgen später (open-questions #21).
+Scope and actor come from an access token (Session.from_token, schema/027,
+ADR-0030), never from a tool parameter. The plain constructor is for trusted
+in-process callers (acceptance scripts).
+
+Tools per docs/mcp-interface.md: query_claims, get_provenance, get_history,
+get_observations, list_terms, recall, answer, list_rules, wave_status,
+propose_claim, report_contradiction, get_proposal, record_episode,
+list_affected_episodes.
 """
 
 import datetime as _dt
@@ -18,10 +24,15 @@ import json
 import uuid
 
 CURRENT = ("active", "contested")
+FTS = "jsonb_to_tsvector('english'::regconfig, {col}, '[\"string\",\"numeric\"]')"
+MAX_GROUP_OBSERVATIONS = 50
+# domain 1 testbed project scope and agent (testbed/ontology.sql), used by acceptance scripts
+PROJECT_SCOPE = "00000000-0000-0000-0000-0000000000c3"
+AGENT_ACTOR = "00000000-0000-0000-0001-000000000002"
 
 
 def to_json(v):
-    """Datenbankwerte in JSON-taugliche Werte."""
+    """Database values to JSON-compatible values."""
     if isinstance(v, dict):
         return {k: to_json(x) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
@@ -35,11 +46,24 @@ def to_json(v):
     return v
 
 
+def authenticate(dsn, token):
+    """(actor_id, scope_id) for a valid token, else PermissionError."""
+    import psycopg
+
+    with psycopg.connect(dsn, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute("select actor_id, scope_id from authenticate_token(%s)", (token,))
+        row = cur.fetchone()
+    if row is None:
+        raise PermissionError("invalid, expired or revoked token")
+    return str(row[0]), str(row[1])
+
+
 class Session:
     def __init__(self, dsn, scope_id, actor_id):
         import psycopg
 
         self.scope_id = str(scope_id)
+        self.actor_id = str(actor_id)
         self.reader = psycopg.connect(dsn, autocommit=True)
         with self.reader.cursor() as cur:
             cur.execute("set role lm_reader")
@@ -49,17 +73,22 @@ class Session:
             cur.execute("select kind from scopes where id = %s", (self.scope_id,))
             row = cur.fetchone()
             if row is None:
-                raise ValueError(f"unbekannter Scope {scope_id}")
+                raise ValueError(f"unknown scope {scope_id}")
             self.scope_kind = row[0]
             cur.execute("insert into mcp_sessions (scope_id, actor_id) values (%s, %s) returning id",
-                        (self.scope_id, str(actor_id)))
+                        (self.scope_id, self.actor_id))
             self.id = str(cur.fetchone()[0])
+
+    @classmethod
+    def from_token(cls, dsn, token):
+        actor, scope = authenticate(dsn, token)
+        return cls(dsn, scope, actor)
 
     def close(self):
         self.reader.close()
         self.writer.close()
 
-    # -- Hilfen --------------------------------------------------------------
+    # -- helpers ---------------------------------------------------------------
     def _read(self, sql, args=()):
         with self.reader.cursor() as cur:
             cur.execute(sql, args)
@@ -77,7 +106,7 @@ class Session:
     def whoami(self):
         return self._read("select current_user as role, current_setting('app.scope') as scope")[0]
 
-    # -- Lesen ---------------------------------------------------------------
+    # -- reading -----------------------------------------------------------------
     def list_terms(self, prefix=None):
         sql = "select id, parent_id, label, unit from terms"
         args = ()
@@ -90,10 +119,10 @@ class Session:
         return self._read("select wave_status() as ws")[0]["ws"]
 
     def _release_for(self, consistency):
-        """Release, aus dem gelesen wird, oder None (= aktueller Stand). ADR-0019:
-        auto liest während einer Welle aus dem letzten automatischen Release."""
+        """Release to read from, or None (= current state). ADR-0019: auto
+        reads from the last automatic release while a wave is running."""
         if consistency not in ("auto", "live", "release"):
-            raise ValueError(f"consistency muss auto|live|release sein, nicht {consistency}")
+            raise ValueError(f"consistency must be auto|live|release, not {consistency}")
         if consistency == "live":
             return None
         if consistency == "auto" and not self.wave_status()["wave_open"]:
@@ -123,12 +152,12 @@ class Session:
             where.append("c.conditions @> %(conditions)s::jsonb")
             args["conditions"] = json.dumps(conditions)
         if as_of is not None:
-            # Wissensstand der Datenbank (recorded_at), nicht Gültigkeitszeit (Review A6)
+            # knowledge time of the database (recorded_at), not validity time (review A6)
             where.append("""cv.recorded_at <= %(as_of)s and (cv.superseded_at is null or cv.superseded_at > %(as_of)s)
                             and cv.status <> 'retracted'""")
             args["as_of"] = as_of
         elif release is not None:
-            # Stand zum Release: Mitglieder waren active/contested; Status aus den Kanten
+            # state at the release: members were active/contested; status from the edges
             where.append("""cv.id in (select claim_version_id from release_members
                                        where release_id = %(release)s)""")
             args["release"] = release["id"]
@@ -150,15 +179,7 @@ class Session:
              where {' and '.join(where)}
              order by c.term_id, c.subject, c.conditions::text
              limit %(limit)s""", args)
-        if rows:
-            ev = {r["claim_version_id"]: r for r in self._read(
-                """select claim_version_id, supporting_lineages, contradicting_lineages
-                     from claim_evidence where claim_version_id = any(%s)""",
-                ([r["version_id"] for r in rows],))}
-            for r in rows:
-                e = ev.get(r["version_id"], {})
-                r["supporting_lineages"] = e.get("supporting_lineages", 0)
-                r["contradicting_lineages"] = e.get("contradicting_lineages", 0)
+        self._add_lineages(rows)
         read_from = "as_of" if as_of is not None else (
             f"release:{release['id']}" if release is not None else "live")
         for r in rows:
@@ -166,16 +187,29 @@ class Session:
         self._log_reads(r["version_id"] for r in rows)
         return to_json(rows)
 
+    def _add_lineages(self, rows):
+        if not rows:
+            return
+        ev = {r["claim_version_id"]: r for r in self._read(
+            """select claim_version_id, supporting_lineages, contradicting_lineages
+                 from claim_evidence_for(%s::uuid[])""",
+            ([r["version_id"] for r in rows],))}
+        for r in rows:
+            e = ev.get(r["version_id"], {})
+            r["supporting_lineages"] = e.get("supporting_lineages", 0)
+            r["contradicting_lineages"] = e.get("contradicting_lineages", 0)
+
     def get_provenance(self, version_id):
         rows = self._read("""
             select p.depth, p.claim_version_id, p.deriver, p.role, p.observation_id, p.observation_kind,
                    p.lineage_key, o.observed_at, o.payload->>'rev_id' as rev_id,
                    o.payload->>'statement_id' as statement_id, o.payload->'value' as observed_value,
+                   o.term_id as observed_term, o.payload->>'entity' as observed_entity,
                    observation_is_current(o.id) as observation_current
               from provenance(%s) p left join observations o on o.id = p.observation_id
              order by p.depth, p.claim_version_id, p.observation_id""", (version_id,))
         if not rows:
-            return {"version_id": str(version_id), "nodes": [], "note": "nicht sichtbar oder unbekannt"}
+            return {"version_id": str(version_id), "nodes": [], "note": "not visible or unknown"}
         self._log_reads(r["claim_version_id"] for r in rows)
         lineages = sorted({r["lineage_key"] for r in rows
                            if r["lineage_key"] and r["role"] != "contradicts"})
@@ -212,15 +246,101 @@ class Session:
               from observations where {' and '.join(where)}
              order by observed_at desc limit %(limit)s""", args))
 
-    # -- Live-Schicht (Schwachstelle 7) --------------------------------------
+    # -- recall: state cards + raw observations (E5, ADR-0029/0030) -------------
+    def _scope_filter(self, within, alias):
+        if within == "visible":
+            return "true"
+        if within == "own":
+            return f"{alias}.scope_id = %(own)s"
+        raise ValueError(f"within must be visible|own, not {within}")
+
+    def recall(self, question, as_of=None, observed_until=None, k_cards=5, k_observations=10,
+               group_by=None, within="visible", terms=None):
+        """Free-text recall for agent memory: the k_cards best state cards (all
+        current claims of one subject, subject = text before the first '|')
+        and the k_observations best raw observations (or groups of them by a
+        payload key, e.g. "session"), ranked by Postgres full text (English,
+        ts_rank_cd normalised by length). Everything carries its ids, so
+        citations are checked as with the typed tools. terms limits the cards
+        to these term ids (a trailing '%' matches a prefix)."""
+        args = {"q": question, "own": self.scope_id, "as_of": as_of, "until": observed_until,
+                "k_cards": k_cards, "k_obs": k_observations, "g": group_by,
+                "max_group": MAX_GROUP_OBSERVATIONS, "terms": list(terms) if terms else ["%"]}
+        tsq = """(select coalesce(string_agg(quote_literal(lexeme), ' | '), '')::tsquery
+                    from unnest(to_tsvector('english', %(q)s)))"""
+        cards = []
+        if k_cards > 0:
+            knowledge = ("""cv.recorded_at <= %(as_of)s and (cv.superseded_at is null or cv.superseded_at > %(as_of)s)
+                            and cv.status <> 'retracted'""" if as_of is not None
+                         else "cv.status in ('active','contested')")
+            hits = self._read(f"""
+                with q as (select {tsq} as q)
+                select split_part(c.subject, '|', 1) as card,
+                       max(ts_rank_cd({FTS.format(col='cv.value')}, q.q, 1)) as rank
+                  from q, claims c join claim_versions cv on cv.claim_id = c.id
+                 where {FTS.format(col='cv.value')} @@ q.q and {knowledge}
+                   and {self._scope_filter(within, 'c')} and c.term_id like any(%(terms)s)
+                 group by 1 order by 2 desc, 1 limit %(k_cards)s""", args)
+            for h in hits:
+                rows = self._read(f"""
+                    select c.id as claim_id, cv.id as version_id, c.term_id as term, c.subject, c.conditions,
+                           cv.value, cv.status, cv.version, cv.recorded_at, cv.confidence_kind,
+                           d.name || '@' || d.version as deriver
+                      from claims c join claim_versions cv on cv.claim_id = c.id
+                      join derivation_runs dr on dr.id = cv.derivation_run_id
+                      join derivers d on d.id = dr.deriver_id
+                     where split_part(c.subject, '|', 1) = %(card)s and {knowledge}
+                       and {self._scope_filter(within, 'c')} and c.term_id like any(%(terms)s)
+                     order by c.term_id, c.subject""", {**args, "card": h["card"]})
+                self._add_lineages(rows)
+                cards.append({"card": h["card"], "rank": h["rank"], "claims": rows})
+        observations = []
+        if k_observations > 0:
+            obs_time = "(%(until)s::timestamptz is null or o.observed_at <= %(until)s::timestamptz)"
+            base = f"""o.kind <> 'retraction' and observation_is_current(o.id)
+                       and {self._scope_filter(within, 'o')}"""
+            if group_by:
+                observations = self._read(f"""
+                    with q as (select {tsq} as q),
+                    hit as (select distinct o.scope_id, o.payload->>%(g)s as grp
+                              from q, observations o
+                             where {FTS.format(col='o.payload')} @@ q.q and o.payload ? %(g)s and {base}),
+                    doc as (select h.grp, o.scope_id, max(o.observed_at) as last_observed,
+                                   jsonb_agg(jsonb_build_object('id', o.id, 'term', o.term_id,
+                                             'observed_at', o.observed_at, 'lineage', o.lineage_key,
+                                             'payload', o.payload) order by o.observed_at, o.id) as items,
+                                   {FTS.format(col='jsonb_agg(o.payload)')} as tsv
+                              from hit h join observations o on o.payload->>%(g)s = h.grp
+                                                          and o.scope_id = h.scope_id
+                             where {base}
+                             group by h.grp, o.scope_id)
+                    select grp as "group", last_observed, ts_rank_cd(tsv, q.q, 1) as rank,
+                           (select jsonb_agg(x) from (select x from jsonb_array_elements(items) x
+                                                       limit %(max_group)s) y) as observations
+                      from doc, q
+                     where (%(until)s::timestamptz is null or last_observed <= %(until)s::timestamptz)
+                     order by rank desc, last_observed desc limit %(k_obs)s""", args)
+            else:
+                observations = self._read(f"""
+                    with q as (select {tsq} as q)
+                    select o.id, o.term_id as term, o.observed_at, o.lineage_key as lineage, o.payload,
+                           ts_rank_cd({FTS.format(col='o.payload')}, q.q, 1) as rank
+                      from q, observations o
+                     where {FTS.format(col='o.payload')} @@ q.q and {base} and {obs_time}
+                     order by rank desc, o.observed_at desc limit %(k_obs)s""", args)
+        self._log_reads(r["version_id"] for c in cards for r in c["claims"])
+        return to_json({"question": question, "cards": cards, "observations": observations,
+                        "ranking": "postgres_fts_english_ts_rank_cd"})
+
+    # -- live layer (weakness 7) ---------------------------------------------------
     def list_rules(self):
         import live
         return live.list_rules()
 
     def answer(self, term, subject, conditions=None, rule=None, strict=False, consistency="auto"):
-        """Entscheidung zur Anfragezeit nach benannter Regel, mit Alternativen."""
+        """Decision at query time by a named rule, with alternatives."""
         import live
-        live.parse_rule(rule)  # unbekannte Regel vor dem Lesen ablehnen
+        live.parse_rule(rule)  # reject an unknown rule before reading
         claims = self.query_claims(term, subject, conditions, consistency=consistency)
         out = []
         for c in claims:
@@ -232,8 +352,8 @@ class Session:
             alts = live.build_alternatives(term, c["value"], inputs)
             d = live.decide(alts, rule, strict)
             if any(i["observation_id"] is None for i in inputs):
-                # Aussage aus Aussagen (L2+): Eingaben sind nach dem Hauptwert
-                # des Ableiters entschieden, nicht nach der angefragten Regel (#24)
+                # claim from claims (L2+): inputs are decided by the deriver's
+                # main value, not by the requested rule (#24)
                 d["inputs_decided_by"] = "{}@{}".format(*live.DEFAULT_RULE)
             d.update(claim_id=c["claim_id"], version_id=c["version_id"], term=c["term"],
                      subject=c["subject"], conditions=c["conditions"], status=c["status"],
@@ -241,11 +361,53 @@ class Session:
             out.append(d)
         return to_json(out)
 
-    # -- Schreiben (nur Episoden) -------------------------------------------
+    # -- writing: proposals and episodes only ---------------------------------------
+    def _propose(self, kind, term, subject, conditions, value, evidence, target_version=None):
+        import review
+
+        if not isinstance(evidence, list) or not all(isinstance(e, dict) for e in evidence):
+            raise ValueError("evidence must be a list of {kind, id, role, locator?}")
+        with self.writer.cursor() as cur:
+            cur.execute("""insert into proposals (scope_id, proposed_by, term_id, subject, conditions, value,
+                                                  evidence, kind, target_version_id)
+                           values (%s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s) returning id""",
+                        (self.scope_id, self.actor_id, term, subject, json.dumps(conditions or {}),
+                         json.dumps(value), json.dumps(evidence), kind, target_version))
+            pid = cur.fetchone()[0]
+        return to_json(review.review(self.writer, pid))
+
+    def propose_claim(self, term, subject, value, evidence, conditions=None):
+        """Proposal in the session's scope; accepted, rejected or sent to review
+        by the checks (evidence present, term known, evidence visible, located
+        and rated by an independent checker where the term requires it)."""
+        return self._propose("claim", term, subject, conditions, value, evidence)
+
+    def report_contradiction(self, version_id, evidence, value=None, reason=None):
+        """Contradicting evidence against one claim version visible to the
+        session. Same checks as a proposal; never changes the claim itself,
+        always ends in review."""
+        rows = self._read("""select c.term_id, c.subject, c.conditions from claim_versions cv
+                               join claims c on c.id = cv.claim_id where cv.id = %s""", (version_id,))
+        if not rows:
+            raise LookupError("claim version not visible or unknown")
+        r = rows[0]
+        return self._propose("contradiction", r["term_id"], r["subject"], r["conditions"],
+                             {"contradicts": str(version_id), "value": value, "reason": reason},
+                             evidence, version_id)
+
+    def get_proposal(self, proposal_id):
+        rows = self._read("""select id as proposal_id, kind, term_id as term, subject, value, status,
+                                    check_results as checks, created_at, decided_at,
+                                    resulting_claim_version_id as claim_version_id
+                               from proposals where id = %s""", (proposal_id,))
+        if not rows:
+            return {"proposal_id": str(proposal_id), "note": "not visible or unknown"}
+        return to_json(rows[0])
+
     def record_episode(self, task, approach, result, success=None):
         if self.scope_kind == "public":
-            # Episoden können personenbezogen sein; public-Scope ist tabu (CLAUDE.md, ADR-0009)
-            raise PermissionError("Episoden werden nicht im public-Scope gespeichert")
+            # episodes can contain personal data; the public scope is off limits (CLAUDE.md, ADR-0009)
+            raise PermissionError("episodes are not stored in the public scope")
         payload = {"task": task, "approach": approach, "result": result, "success": success}
         with self.writer.cursor() as cur:
             cur.execute("select record_episode(%s, %s::jsonb)", (self.id, json.dumps(payload)))

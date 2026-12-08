@@ -148,9 +148,12 @@ def compute_all(conn):
     return out
 
 
+TERMS = ("pkg.%", "vuln.%")  # own terms only: other domains may share the database (ADR-0030)
+
+
 def compare(conn):
     """-> (ok, up to 20 differences as text, number of differences)"""
-    ref, inc = compute_all(conn), ref1.incremental_state(conn)
+    ref, inc = compute_all(conn), ref1.incremental_state(conn, TERMS)
     diffs = [f"{k}: incremental={inc.get(k)} recomputed={ref.get(k)}"
              for k in sorted(set(ref) | set(inc)) if ref.get(k) != inc.get(k)]
     return not diffs, diffs[:20], len(diffs)

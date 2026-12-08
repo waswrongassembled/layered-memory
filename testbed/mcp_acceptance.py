@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mcp_core  # noqa: E402
-from mcp_server import AGENT_ACTOR, PROJECT_SCOPE  # noqa: E402
+from mcp_core import AGENT_ACTOR, PROJECT_SCOPE  # noqa: E402
 
 SOURCE_DB = os.environ.get("LM_SOURCE_DB", "lm_testbed")
 CHECK_DB = "lm_mcp_check"

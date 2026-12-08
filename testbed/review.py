@@ -1,0 +1,69 @@
+"""Review pipeline for proposals from models (roadmap M10, ADR-0030).
+
+propose_claim / report_contradiction (mcp_core) store a proposal, then
+`review(conn, proposal_id)`:
+  1. if the term's contract sets `evidence_check` (schema/025), every
+     registered checker for the term rates every evidence entry and writes
+     its verdict to `evidence_verdicts`; the checker is a deriver of its
+     own, never the proposing actor;
+  2. evaluate_proposal (schema/027) decides: rejected, needs_review or
+     accepted (contradictions always end in review).
+
+Checkers are rules over data already in the pool. A term with
+`evidence_check` but no registered checker gets no verdict, so its
+proposals go to review ("evidence_unchecked") – never accepted unchecked.
+"""
+
+from __future__ import annotations
+
+ACCEPTOR = ("proposal_accept", "1")
+
+
+def _deriver_id(cur, name, version, kind):
+    cur.execute("""insert into derivers (name, version, kind) values (%s, %s, %s)
+                   on conflict (name, version) do nothing""", (name, version, kind))
+    cur.execute("select id from derivers where name = %s and version = %s", (name, version))
+    return cur.fetchone()[0]
+
+
+def finding_target_checker(cur, proposal, evidence):
+    """finding.target (domain 3): the cited work's current paper.claim names
+    the proposal's target symbol with the proposed role."""
+    if evidence.get("kind") != "observation":
+        return "not_supports"
+    role = (proposal["value"] or {}).get("role")
+    cur.execute("""select cv.value from observations o
+                     join claims c on c.term_id = 'paper.claim' and c.subject = o.payload->>'entity'
+                     join claim_versions cv on cv.claim_id = c.id and cv.status in ('active','contested')
+                    where o.id = %s and o.term_id = 'paper.work'""", (evidence.get("id"),))
+    row = cur.fetchone()
+    ok = row is not None and {"symbol": proposal["subject"], "role": role} in (row[0].get("targets") or [])
+    return "supports" if ok else "not_supports"
+
+
+# term -> [(checker name, version, function)]
+CHECKERS = {"finding.target": [("finding_target_check", "1", finding_target_checker)]}
+
+
+def review(conn, proposal_id) -> dict:
+    with conn.cursor() as cur:
+        cur.execute("""select p.id, p.term_id, p.subject, p.value, p.evidence, p.kind,
+                              coalesce(tc.evidence_check, false)
+                         from proposals p left join term_contracts tc on tc.term_id = p.term_id
+                        where p.id = %s""", (proposal_id,))
+        pid, term, subject, value, evidence, kind, check = cur.fetchone()
+        proposal = {"id": pid, "term": term, "subject": subject, "value": value, "kind": kind}
+        if check:
+            for name, version, fn in CHECKERS.get(term, []):
+                checker = _deriver_id(cur, name, version, "rule")
+                for i, e in enumerate(evidence or []):
+                    cur.execute("""insert into evidence_verdicts (proposal_id, evidence_index, checker_id, verdict)
+                                   values (%s, %s, %s, %s) on conflict do nothing""",
+                                (pid, i, checker, fn(cur, proposal, e)))
+        acceptor = _deriver_id(cur, *ACCEPTOR, "proposal")
+        cur.execute("select evaluate_proposal(%s, %s)", (pid, acceptor))
+        status = cur.fetchone()[0]
+        cur.execute("""select check_results, resulting_claim_version_id from proposals where id = %s""", (pid,))
+        checks, result = cur.fetchone()
+    return {"proposal_id": str(pid), "status": status, "checks": checks,
+            "claim_version_id": str(result) if result else None}

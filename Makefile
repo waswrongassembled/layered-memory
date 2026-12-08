@@ -4,9 +4,10 @@ TESTBED_DB ?= lm_testbed
 SECURITY_DB ?= lm_security
 SCIENCE_DB ?= lm_science
 MEMDERIVE_DB ?= lm_memderive
+POOL_DB ?= lm_pool
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay
 
 test: test-sql test-py test-security test-science test-memderive
 
@@ -138,3 +139,22 @@ memderive-score:
 	$(PY) testbed/memderive/harness.py compare --systems bm25 lm hybrid --out testbed/results/memderive-compare.json
 	for s in bm25 lm hybrid; do $(PY) testbed/memderive/harness.py maintain-score --system $$s --out testbed/results/memderive-maintenance-$$s.json; done
 	$(PY) testbed/memderive/significance.py --out testbed/results/memderive-significance.json > /dev/null
+
+# M10 (ADR-0030): one shared database for all domains. World knowledge in public,
+# each MemDerive world in its own project scope. Replays run one after the
+# other (each with its own checks); results go to $(LM_DATA_DIR)/pool/.
+pool-db:
+	dropdb --if-exists $(POOL_DB)
+	createdb $(POOL_DB)
+	for f in schema/*.sql testbed/ontology.sql testbed/security/ontology.sql testbed/science/ontology.sql \
+	         testbed/memderive/ontology.sql; do \
+	  psql -q -v ON_ERROR_STOP=1 -d $(POOL_DB) -f $$f || exit 1; done
+
+pool-replay: pool-db
+	mkdir -p $(LM_DATA_DIR)/pool
+	$(PY) testbed/replay.py --db dbname=$(POOL_DB) --out $(LM_DATA_DIR)/pool/wikidata.csv
+	$(PY) testbed/science/replay.py --db dbname=$(POOL_DB) --out $(LM_DATA_DIR)/pool/science.csv
+	$(PY) testbed/memderive/replay.py --db dbname=$(POOL_DB) --scope-per-world \
+	  --out $(LM_DATA_DIR)/pool/memderive.csv --contexts $(LM_DATA_DIR)/pool/memderive-contexts.jsonl
+	$(PY) testbed/security/replay.py --db dbname=$(POOL_DB) --out $(LM_DATA_DIR)/pool/security.csv
+	$(PY) testbed/worker.py --db dbname=$(POOL_DB) --domain pool --until-idle

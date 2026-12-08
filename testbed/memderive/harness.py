@@ -313,6 +313,9 @@ def system_tasks(system: str, world: dict, queries: list[dict], checkpoint=None)
     if system in ("lm", "hybrid"):
         import adapter  # layered-memory context (adapter.py)
         return adapter.tasks(world, queries, checkpoint, hybrid=system == "hybrid")
+    if system == "mcp":
+        import adapter  # hybrid context through the MCP server's recall on lm_pool (ADR-0030)
+        return adapter.mcp_tasks(world, queries, checkpoint)
     raise ValueError(system)
 
 
@@ -427,7 +430,7 @@ def main(argv=None):
     cp.add_argument("--out")
     for name in ("run", "score", "maintain", "maintain-score"):
         p = sub.add_parser(name)
-        p.add_argument("--system", choices=["bm25", "lm", "hybrid"], required=True)
+        p.add_argument("--system", choices=["bm25", "lm", "hybrid", "mcp"], required=True)
         p.add_argument("--worlds", nargs="*", default=WORLDS)
         p.add_argument("--model", default="haiku")
         p.add_argument("--limit", type=int)

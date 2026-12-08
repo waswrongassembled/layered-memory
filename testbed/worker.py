@@ -38,11 +38,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import derivers as dv  # noqa: E402
 
-DOMAINS = {"wikidata": "derivers", "security": "derive"}
+DOMAINS = {"wikidata": "derivers", "security": "derive", "pool": "pool"}
 
 
 def domain_module(name):
-    """Deriver module of a test domain (same interface, see derivers.py)."""
+    """Deriver module of a test domain (same interface, see derivers.py);
+    "pool" combines all domains for the shared database (ADR-0030)."""
     if name == "security":
         sys.path.insert(0, str(Path(__file__).resolve().parent / "security"))
     return importlib.import_module(DOMAINS[name])
@@ -253,22 +254,35 @@ class Worker:
             cur.execute("select exists (select 1 from observations where id = %s)", (ref,))
             return "observation" if cur.fetchone()[0] else "claim_version"
 
-    def current_version(self, tgt):
+    def current_version(self, tgt, scope):
+        """Current version of the target in the given scope; scope None: in the
+        scope of the claim that exists (the deriver returned no result, so
+        there are no inputs to place it; targets are unique per subject in
+        practice, ADR-0030)."""
         with self.conn.cursor() as cur:
             cur.execute("""select c.id, cv.id, cv.status, cv.value, dr.input_fingerprint, dr.deriver_id
                              from claims c
                              join claim_versions cv on cv.claim_id = c.id
                                   and cv.status in ('active','stale','contested')
                              join derivation_runs dr on dr.id = cv.derivation_run_id
-                            where c.scope_id = %s and c.term_id = %s and c.subject = %s
-                              and c.conditions = %s::jsonb""",
-                        (self.dv.SCOPE_PUBLIC, tgt.term, tgt.subject, json.dumps(tgt.conditions_dict)))
+                            where (%s::uuid is null or c.scope_id = %s::uuid) and c.term_id = %s and c.subject = %s
+                              and c.conditions = %s::jsonb
+                            order by c.scope_id = %s::uuid desc limit 1""",
+                        (scope, scope, tgt.term, tgt.subject, json.dumps(tgt.conditions_dict), self.dv.SCOPE_PUBLIC))
             return cur.fetchone()
+
+    def claim_scope(self, inputs):
+        """A derived claim lives in the deepest scope of its inputs (schema/027):
+        public inputs give a public claim, agent memory stays in its project."""
+        with self.conn.cursor() as cur:
+            cur.execute("select input_scope(%s)", (jsonb(inputs),))
+            return str(cur.fetchone()[0] or self.dv.SCOPE_PUBLIC)
 
     def derive_and_write(self, deriver, deriver_id, tgt, trigger_ref):
         result = deriver.derive(self.conn, tgt)
         self.stats["computed"] += 1
-        current = self.current_version(tgt)
+        scope = self.claim_scope(result.inputs) if result is not None else None
+        current = self.current_version(tgt, scope)
         cur = self.conn.cursor()
 
         if result is None:
@@ -291,7 +305,7 @@ class Worker:
 
         # model derivers report raw confidence (ADR-0026); all others are deterministic
         cur.execute("select record_claim_version(%s, %s, %s, %s, %s, %s, 1, %s, %s)",
-                    (self.dv.SCOPE_PUBLIC, tgt.term, tgt.subject, jsonb(tgt.conditions_dict), deriver_id,
+                    (scope, tgt.term, tgt.subject, jsonb(tgt.conditions_dict), deriver_id,
                      jsonb(result.value), getattr(deriver, "confidence_kind", "deterministic"),
                      jsonb(result.inputs)))
         self.stats["written"] += 1

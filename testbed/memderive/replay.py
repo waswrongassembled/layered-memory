@@ -15,6 +15,10 @@ $LM_DATA_DIR/memderive/contexts-lm.jsonl:
 After each world: loss-free check (incremental state == full recomputation
 from current L0 and the extraction cache) and provenance.
 
+--scope-per-world (shared pool, ADR-0030): each world is the memory of one
+agent project: its events go to a project scope of its own under
+org:memderive, the derived claims follow them there (schema/027).
+
 Usage (fresh DB: make memderive-db):
   python testbed/memderive/replay.py [--db dbname=lm_memderive] [--worlds ...] [--out results.csv]
 """
@@ -46,8 +50,25 @@ NS = uuid.UUID("5d0c7a1e-2b1f-4c55-9a51-6c6d1e0a0004")
 N_STATE, N_DIRECT, N_SESSIONS = 10, 5, 5
 
 
-def observation(world, e):
-    return {"id": str(uuid.uuid5(NS, f"{world}|{e['event_id']}")), "scope_id": derive.SCOPE_PUBLIC,
+ORG_SCOPE = str(uuid.uuid5(NS, "scope|org:memderive"))
+
+
+def world_scope(world):
+    return str(uuid.uuid5(NS, f"scope|{world}"))
+
+
+def ensure_world_scopes(conn, worlds):
+    with conn.cursor() as cur:
+        cur.execute("""insert into scopes (id, parent_id, kind, name) values (%s, %s, 'org', 'org:memderive')
+                       on conflict (id) do nothing""", (ORG_SCOPE, derive.SCOPE_PUBLIC))
+        for w in worlds:
+            cur.execute("""insert into scopes (id, parent_id, kind, name) values (%s, %s, 'project', %s)
+                           on conflict (id) do nothing""", (world_scope(w), ORG_SCOPE, f"project:memderive-{w}"))
+    conn.commit()
+
+
+def observation(world, e, scope=None):
+    return {"id": str(uuid.uuid5(NS, f"{world}|{e['event_id']}")), "scope_id": scope or derive.SCOPE_PUBLIC,
             "kind": "source", "term_id": "md.event",
             "payload": {"entity": f"{world}/{e['event_id']}", "world": world, "event_id": e["event_id"],
                         "session": e["session_id"], "time": e["time"], "raw": e},
@@ -159,13 +180,18 @@ def main(argv=None):
     ap.add_argument("--db", default=os.environ.get("LM_DB", "dbname=lm_memderive"))
     ap.add_argument("--worlds", nargs="*", default=harness.WORLDS)
     ap.add_argument("--out", default=str(HERE.parent / "results" / "memderive-replay.csv"))
+    ap.add_argument("--contexts", default=str(harness.data_root() / "contexts-lm.jsonl"),
+                    help="where the answer contexts are appended")
+    ap.add_argument("--scope-per-world", action="store_true", help="one project scope per world (pool)")
     args = ap.parse_args(argv)
     import psycopg
-    ctx_path = harness.data_root() / "contexts-lm.jsonl"
+    ctx_path = Path(args.contexts)
     rows = []
     with psycopg.connect(args.db) as conn:
         derive.register(conn)
         conn.commit()
+        if args.scope_per_world:
+            ensure_world_scopes(conn, args.worlds)
         for w in args.worlds:
             wd = harness.load_world(w)
             d = wd["dir"]
@@ -181,7 +207,8 @@ def main(argv=None):
             for sid, events in wd["sessions"]:
                 for e in events:
                     e.setdefault("session_id", sid)
-                load_l0.load(conn, [observation(w, e) for e in events])
+                load_l0.load(conn, [observation(w, e, world_scope(w) if args.scope_per_world else None)
+                                    for e in events])
                 conn.commit()
                 wk = Worker(conn, f"md-{os.getpid()}", derivers=derive)
                 wk.run_until_idle()

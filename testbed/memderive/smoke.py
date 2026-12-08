@@ -10,7 +10,8 @@ Checks: replay loss-free with provenance; the end context names the new
 hotel with the cancellation and the earlier booking as history and their
 event ids; the corrected fee replaces the old one; the canceled trip's
 attributes are no longer valid; the checkpoint context shows the state at
-the checkpoint (first hotel).
+the checkpoint (first hotel). Run with one project scope per world
+(ADR-0030): every derived claim lands in the world's scope.
 
 Creates and drops the database lm_md_smoke and a temporary data dir.
 """
@@ -52,6 +53,19 @@ FACTS = {
 }
 
 
+def recall_checks(s):
+    q = "Which hotel is booked for Trip-Wren?"
+    r = s.recall(q, observed_until="2026-03-10T09:00Z", k_cards=2, k_observations=2, group_by="session",
+                 within="own", terms=["md.state"])
+    card = r["cards"][0]
+    assert card["card"] == f"{WORLD}/trip wren", card["card"]
+    assert any(c["value"]["value"] == "Copperline Hotel, 655 CR" for c in card["claims"]), card
+    assert r["observations"] and r["observations"][0]["group"] in ("s001", "s003"), r["observations"]
+    early = s.recall(q, observed_until="2026-01-06T00:00Z", k_cards=0, k_observations=5, group_by="session",
+                     within="own")
+    assert [g["group"] for g in early["observations"]] == ["s001"], early["observations"]
+
+
 def main():
     tmp = Path(tempfile.mkdtemp(prefix="lm-md-smoke-"))
     os.environ["LM_DATA_DIR"] = str(tmp)
@@ -82,7 +96,7 @@ def main():
             subprocess.run(["psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(f)], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         r = subprocess.run([sys.executable, str(HERE / "replay.py"), "--db", f"dbname={DB}", "--worlds", WORLD,
-                            "--out", str(tmp / "replay.csv")], check=True, capture_output=True, text=True,
+                            "--out", str(tmp / "replay.csv"), "--scope-per-world"], check=True, capture_output=True, text=True,
                            env={**os.environ}, cwd=REPO)
         row = json.loads(r.stdout.splitlines()[0].split("  diffs")[0])
         assert row["loss_free"] and row["provenance"] and row["extraction_misses"] == 0, row
@@ -101,6 +115,31 @@ def main():
             cur.execute("""select c.subject, cv.value from claims c join claim_versions cv on cv.claim_id = c.id
                             where c.term_id = 'md.state' and cv.status = 'active'""")
             st = {s.split("/", 1)[1]: v for s, v in cur.fetchall()}
+            cur.execute("select distinct cv.scope_id::text from claim_versions cv")
+            scopes = {r[0] for r in cur.fetchall()}
+        sys.path.insert(0, str(HERE))
+        import replay
+        assert scopes == {replay.world_scope(WORLD)}, scopes
+
+        # MCP core on the same data: token of the world's scope, recall (ADR-0030)
+        sys.path.insert(0, str(HERE.parent))
+        import mcp_core
+        with psycopg.connect(f"dbname={DB}", autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute("""insert into actors (id, kind, display_name)
+                           values ('00000000-0000-0000-0010-0000000000f1', 'model', 'smoke-agent')""")
+            cur.execute("""select issue_access_token('00000000-0000-0000-0010-0000000000f1', %s, 'smoke')""",
+                        (replay.world_scope(WORLD),))
+            tok = cur.fetchone()[0]
+        s = mcp_core.Session.from_token(f"dbname={DB}", tok)
+        try:
+            recall_checks(s)
+        finally:
+            s.close()
+        try:
+            mcp_core.authenticate(f"dbname={DB}", tok + "x")
+            raise AssertionError("bad token accepted")
+        except PermissionError:
+            pass
         assert st["conference wren|registration_fee"]["value"] == "360 CR", st
         assert st["trip gull|flight_booking"]["status"] == "retracted", st["trip gull|flight_booking"]
         assert st["policy|meal_allowance"]["status"] == "current"
