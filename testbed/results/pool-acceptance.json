@@ -1,0 +1,278 @@
+{
+ "ok": true,
+ "checks": [
+  {
+   "name": "questions wikidata (density from population and area leaves)",
+   "ok": true,
+   "details": [
+    {
+     "subject": "Q1085",
+     "version_id": "03904fe8-c939-4070-9459-ef1ef6be5fd0",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q11194",
+     "version_id": "32d51f29-101c-45c2-873e-6b3c1345447b",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q1520",
+     "version_id": "394bb2eb-8bfb-4698-8edf-b7542be756e5",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q1524",
+     "version_id": "90182a82-5b7d-4e4a-b7e0-56f3527a98b5",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q1741",
+     "version_id": "766728d3-41f4-4a49-a71a-288c98e24484",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q1748",
+     "version_id": "48b8addd-efff-4e23-acd8-5086ffb81d90",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q1754",
+     "version_id": "780cf041-53a9-4745-b222-52e0f9883f8c",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q1761",
+     "version_id": "981bb1c2-a298-4ec2-bcdb-a5a93972924f",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q1764",
+     "version_id": "e0d1ac25-ee48-4f7c-9360-74f5f0148b4f",
+     "leaves": 2,
+     "ok": true
+    },
+    {
+     "subject": "Q1770",
+     "version_id": "12f62790-5b42-4fde-8ccc-5c1ab5e14e37",
+     "leaves": 2,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "name": "questions security (release and advisory leaves for every vulnerability)",
+   "ok": true,
+   "details": [
+    {
+     "subject": "pillow@12.0.0",
+     "vulns": 62,
+     "leaves": 163,
+     "ok": true
+    },
+    {
+     "subject": "virtualenv@20.29.0",
+     "vulns": 34,
+     "leaves": 96,
+     "ok": true
+    },
+    {
+     "subject": "uv@0.5.29",
+     "vulns": 6,
+     "leaves": 16,
+     "ok": true
+    },
+    {
+     "subject": "anyio@4.14.0",
+     "vulns": 3,
+     "leaves": 14,
+     "ok": true
+    },
+    {
+     "subject": "opentelemetry-exporter-otlp-proto-http@1.33.1",
+     "vulns": 2,
+     "leaves": 67,
+     "ok": true
+    },
+    {
+     "subject": "mcp@1.9.0",
+     "vulns": 7,
+     "leaves": 97,
+     "ok": true
+    },
+    {
+     "subject": "mcp@1.9.2",
+     "vulns": 8,
+     "leaves": 99,
+     "ok": true
+    },
+    {
+     "subject": "h2@4.3.0",
+     "vulns": 1,
+     "leaves": 8,
+     "ok": true
+    },
+    {
+     "subject": "python-multipart@0.0.26",
+     "vulns": 5,
+     "leaves": 16,
+     "ok": true
+    },
+    {
+     "subject": "virtualenv@21.6.0",
+     "vulns": 33,
+     "leaves": 97,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "name": "questions science (works and lab lineages from paper leaves)",
+   "ok": true,
+   "details": [
+    {
+     "subject": "ABCC8",
+     "papers": 17,
+     "lineages": 15,
+     "ok": true
+    },
+    {
+     "subject": "ABCC9",
+     "papers": 6,
+     "lineages": 5,
+     "ok": true
+    },
+    {
+     "subject": "ACSL4",
+     "papers": 5,
+     "lineages": 5,
+     "ok": true
+    },
+    {
+     "subject": "ADORA1",
+     "papers": 7,
+     "lineages": 5,
+     "ok": true
+    },
+    {
+     "subject": "ADRB2",
+     "papers": 4,
+     "lineages": 3,
+     "ok": true
+    },
+    {
+     "subject": "AGT",
+     "papers": 2,
+     "lineages": 2,
+     "ok": true
+    },
+    {
+     "subject": "ALDH2",
+     "papers": 18,
+     "lineages": 14,
+     "ok": true
+    },
+    {
+     "subject": "ALOX5",
+     "papers": 2,
+     "lineages": 2,
+     "ok": true
+    },
+    {
+     "subject": "AMPK",
+     "papers": 2,
+     "lineages": 2,
+     "ok": true
+    },
+    {
+     "subject": "ATF4",
+     "papers": 2,
+     "lineages": 2,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "name": "weakness 1 over MCP (suitable accepted in own scope, unsuitable rejected, contradiction to review)",
+   "ok": true,
+   "details": {
+    "symbol": "CASP3",
+    "role": "harmful",
+    "suitable": "accepted",
+    "unsuitable": "rejected",
+    "unsuitable_failed": [
+     {
+      "ok": false,
+      "check": "evidence_supports",
+      "index": 1
+     }
+    ],
+    "contradiction_role": "unclear",
+    "contradiction": "needs_review",
+    "contradiction_unsuitable": "rejected",
+    "public_claim_after": [
+     "active",
+     null
+    ],
+    "accepted_in_scope": "00000000-0000-0000-0010-0000000000a0"
+   }
+  },
+  {
+   "name": "scopes: no access to another world by direct id",
+   "ok": true,
+   "details": {
+    "own_visible": 1,
+    "query_claims": 0,
+    "get_provenance": 0,
+    "get_history": 0,
+    "get_observations": 0,
+    "get_proposal": 0,
+    "public_session_query": 0,
+    "public_session_history": 0,
+    "recall_cards": 0,
+    "recall_observations": 0,
+    "report_contradiction": 0,
+    "cite_foreign_evidence_not_rejected": 0,
+    "raw_sql_claims": 0,
+    "raw_sql_observations": 0,
+    "reader_reads_tokens": 0
+   }
+  },
+  {
+   "name": "tokens: garbage, expired and revoked refused",
+   "ok": true,
+   "details": {
+    "garbage": true,
+    "expired": true,
+    "revoked": true
+   }
+  },
+  {
+   "name": "no tool takes a scope, actor or token",
+   "ok": true,
+   "details": {
+    "tools": 14,
+    "offending": {}
+   }
+  },
+  {
+   "name": "HTTP: bearer token answers, none or wrong token 401",
+   "ok": true,
+   "details": {
+    "terms": [
+     "finding",
+     "finding.target"
+    ],
+    "no_token": 401,
+    "wrong_token": 401
+   }
+  }
+ ]
+}

@@ -15,7 +15,8 @@ writes proposals and switches on the evidence check:
                  and the distinct lab lineages of those leaves equal the value
   2. weakness 1 over MCP: propose_claim with two suitable papers from two labs
      is accepted, with a real but unsuitable paper rejected; a reported
-     contradiction ends in review and leaves the claim unchanged
+     contradiction backed by a paper with another role ends in review, one
+     with unsuitable evidence is rejected; the claim stays unchanged
   3. scopes: a session of one MemDerive world cannot read another world's
      claims, versions, history, observations, proposals – not even by direct
      id – nor cite them as evidence; recall stays in visible scopes; no tool
@@ -81,11 +82,20 @@ def payloads(owner, ids):
         return {r[0]: {"term": r[1], "lineage": r[2], "payload": r[3]} for r in cur.fetchall()}
 
 
-def amount(v):
+WD = "http://www.wikidata.org/entity/"
+AREA_KM2 = {WD + "Q712226": 1.0, WD + "Q25343": 1e-6, WD + "Q35852": 0.01}  # km², m², ha (as derivers.py)
+
+
+def amount(v, factors=None):
+    """Quantity of a Wikidata statement value; with factors, converted by unit."""
     try:
-        return float(str(v["value"]["amount"]).lstrip("+"))
+        x = float(str(v["value"]["amount"]).lstrip("+"))
     except (KeyError, TypeError, ValueError):
         return None
+    if factors is None:
+        return x
+    f = factors.get(v["value"].get("unit"))
+    return x * f if f else None
 
 
 # -- 1. ten questions per domain ------------------------------------------------
@@ -116,12 +126,14 @@ def questions(owner, s):
     res = []
     for subject in wikidata:
         claim, leaves, obs = ask("place.population_density", subject)
-        pops = [amount(o["payload"]) for o in obs.values() if o["term"] == "place.population"]
-        areas = [(amount(o["payload"]), o["payload"]) for o in obs.values() if o["term"] == "place.area"]
+        pops = [amount(o["payload"].get("value")) for o in obs.values() if o["term"] == "place.population"]
+        areas = [(amount(o["payload"].get("value"), AREA_KM2), o["payload"]) for o in obs.values()
+                 if o["term"] == "place.area"]
         target = claim["value"]["per_km2"]
         ok = all(o["payload"].get("entity") == subject for o in obs.values()) and any(
             p and a and abs(p / a - target) / target < 0.005 for p in pops for a, _ in areas)
-        res.append({"subject": subject, "version_id": claim["version_id"], "leaves": len(leaves), "ok": ok})
+        res.append({"subject": subject, "version_id": claim["version_id"], "leaves": len(leaves),
+                    "ok": ok})
     out.append(check("questions wikidata (density from population and area leaves)",
                      len(res) == 10 and all(r["ok"] for r in res), res))
 
@@ -166,11 +178,21 @@ def weakness1(owner, s):
     with owner.cursor() as cur:
         cur.execute("""insert into term_contracts (term_id, evidence_check) values ('finding.target', true)
                        on conflict (term_id) do update set evidence_check = true""")
-        cur.execute("""select c.subject, cv.value->>'role', cv.id from claims c join claim_versions cv on cv.claim_id = c.id
+        # a well-supported public finding whose symbol some paper names with another role
+        cur.execute("""select c.subject, cv.value->>'role', cv.id, alt.role
+                         from claims c join claim_versions cv on cv.claim_id = c.id
+                         cross join lateral (
+                           select t->>'role' as role from claims pc
+                             join claim_versions pv on pv.claim_id = pc.id and pv.status in ('active','contested')
+                             cross join jsonb_array_elements(pv.value->'targets') t
+                            where pc.term_id = 'paper.claim' and t->>'symbol' = c.subject
+                              and t->>'role' <> cv.value->>'role'
+                            order by 1 limit 1) alt
                         where c.term_id = 'finding.target' and cv.status = 'active'
                           and (cv.value->>'lineages')::int >= 3 order by (cv.value->>'lineages')::int desc, c.subject
                         limit 1""")
-        symbol, role, public_version = cur.fetchone()
+        symbol, role, public_version, other_role = cur.fetchone()
+        counter = _work_with_symbol(cur, symbol, other_role)
         a = _work_with_symbol(cur, symbol, role)
         b = _work_with_symbol(cur, symbol, role, exclude_labs=[a[2]])
         unsuitable = _work_with_symbol(cur, symbol, role, exclude_labs=[a[2]], other=True)
@@ -181,7 +203,8 @@ def weakness1(owner, s):
 
     suitable = s.propose_claim("finding.target", symbol, {"role": role}, [ev(a), ev(b)])
     bad = s.propose_claim("finding.target", symbol, {"role": role}, [ev(a), ev(unsuitable)])
-    contra = s.report_contradiction(str(public_version), [ev(unsuitable)], {"role": "harmful"}, "acceptance")
+    contra = s.report_contradiction(str(public_version), [ev(counter)], {"role": other_role}, "acceptance")
+    contra_bad = s.report_contradiction(str(public_version), [ev(unsuitable)], {"role": other_role}, "acceptance")
     with owner.cursor() as cur:
         cur.execute("select status, superseded_at from claim_versions where id = %s", (public_version,))
         public_after = cur.fetchone()
@@ -189,11 +212,14 @@ def weakness1(owner, s):
         accepted_scope = cur.fetchone()[0] if suitable["claim_version_id"] else None
     details = {"symbol": symbol, "role": role, "suitable": suitable["status"], "unsuitable": bad["status"],
                "unsuitable_failed": [c for c in bad["checks"] if c.get("ok") is False],
-               "contradiction": contra["status"], "public_claim_after": public_after,
+               "contradiction_role": other_role, "contradiction": contra["status"],
+               "contradiction_unsuitable": contra_bad["status"],
+               "public_claim_after": public_after,
                "accepted_in_scope": accepted_scope}
     ok = (suitable["status"] == "accepted" and bad["status"] == "rejected"
           and any(c.get("check") == "evidence_supports" for c in details["unsuitable_failed"])
-          and contra["status"] == "needs_review" and public_after[0] == "active" and public_after[1] is None
+          and contra["status"] == "needs_review" and contra_bad["status"] == "rejected"
+          and public_after[0] == "active" and public_after[1] is None
           and accepted_scope == ACCEPT_SCOPE)
     return [check("weakness 1 over MCP (suitable accepted in own scope, unsuitable rejected, "
                   "contradiction to review)", ok, details)]
