@@ -75,7 +75,10 @@ intensively in 2026 (see [`docs/prior-art.md`](docs/prior-art.md)). This
 project adds what is missing there: a traceable **knowledge pool built on
 raw observations**, with checks on the **independence of evidence** that
 make self-confirmation visible, and agent memory and world knowledge in
-one model.
+one model. As agent memory it complements retrieval rather than replacing
+it: a maintained state with history next to the raw log means fewer
+answers based on outdated facts, not more accurate answers overall
+(MemDerive, E5).
 
 ## Testbeds
 
@@ -170,13 +173,39 @@ never stored, only keyed pseudonyms
   lab), but retracted work – over a third of it from paper mills – looks
   independent ([ADR-0028](docs/adr/0028-e4-lineages-show-echo-not-retractions.md)).
 
+### External benchmark: MemDerive (DeriveMem formal-set-v1.16) – done (M9)
+
+10 synthetic worlds of natural-language event logs (4,692 events), 1,503
+end questions and a 132-question panel asked at five checkpoints, scored
+deterministically by the benchmark's own script. A model extracts typed
+facts per session (generic, no world rules); generic derivers keep the
+current state per subject and attribute with its history. Same answer
+model for every system (Haiku 5.5 via the subscription, not the paper's
+model, so the numbers are compared only within this run)
+([ADR-0029](docs/adr/0029-memderive-integration-e5.md)).
+
+| | BM25 | layered-memory only | hybrid |
+|---|---|---|---|
+| answer correct | 57.8 % | 49.4 % | 56.0 % |
+| stale-belief answers | 19.6 % | 15.9 % | 17.2 % |
+| refresh after a change | 41.7 % | 44.4 % | 48.7 % |
+
+- **State cards alone lose to raw retrieval** (p 1e-11): extraction drops
+  wording and side facts that set and semantic questions need.
+- **Hybrid** (5 state cards + 10 BM25 sessions, fixed before its run):
+  accuracy statistically indistinguishable from BM25 (p 0.06),
+  significantly **fewer stale answers** (52 vs. 88 questions, p 0.003).
+  Refresh tends upwards, not significant at n = 115.
+- Every world replayed loss-free and grounded; a rerun makes no model call.
+
 ## Status
 
-As of 2026-12-07: milestones M0–M8 done (core schema, Wikidata testbed,
+As of 2026-12-08: milestones M0–M9 done (core schema, Wikidata testbed,
 replay, MCP server with read sets, fault scenarios, value contracts,
 decision rules, gating, rollout, erasure, cascade ablation, security
 domain with bottleneck measurement, science domain with a model deriver
-and the lineage measurement E4). Next: MemDerive integration (M9). See [`docs/roadmap.md`](docs/roadmap.md).
+and the lineage measurement E4, MemDerive benchmark with E5). Next: a
+usable MCP server across the three domains (M10). See [`docs/roadmap.md`](docs/roadmap.md).
 
 **Does the cascade help answers?** (M6, [ADR-0021](docs/adr/0021-cascade-ablation-design.md),
 100 real changes, Haiku 5.5): if a derived claim is served without its
@@ -203,7 +232,7 @@ as **Assumption** in the text.
 | [`docs/open-questions.md`](docs/open-questions.md) | Open and decided questions |
 | `schema/` | Postgres DDL and functions (Postgres 16), one file per change |
 | `examples/` | Scenarios as SQL with assertions (= tests) |
-| `testbed/` | Wikidata testbed: fetch, load, derivers, worker, replay, MCP server |
+| `testbed/` | Wikidata testbed: fetch, load, derivers, worker, replay, MCP server; `security/`, `science/`, `memderive/` |
 
 ## Quick start
 

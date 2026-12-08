@@ -1,0 +1,218 @@
+{
+ "refresh": 0.487,
+ "refresh_n": 115,
+ "preservation": 0.8339,
+ "preservation_n": 295,
+ "per_world": {
+  "tripops_w1": {
+   "maintenance_curve": [
+    0.7333,
+    0.6,
+    0.6667,
+    0.7333,
+    0.4667
+   ],
+   "update_lag": {
+    "transitions": 7,
+    "mean_lag": 0,
+    "resolved": 3,
+    "censored": 4,
+    "censored_rate": 0.5714
+   },
+   "belief_regression": {
+    "opportunities": 37,
+    "regressions": 6,
+    "rate": 0.1622
+   }
+  },
+  "tripops_w2": {
+   "maintenance_curve": [
+    0.9167,
+    0.5833,
+    0.5833,
+    0.5833,
+    0.6667
+   ],
+   "update_lag": {
+    "transitions": 4,
+    "mean_lag": 0,
+    "resolved": 2,
+    "censored": 2,
+    "censored_rate": 0.5
+   },
+   "belief_regression": {
+    "opportunities": 30,
+    "regressions": 6,
+    "rate": 0.2
+   }
+  },
+  "tripops_w3": {
+   "maintenance_curve": [
+    0.9,
+    0.6,
+    0.5,
+    0.5,
+    0.4
+   ],
+   "update_lag": {
+    "transitions": 4,
+    "mean_lag": 0,
+    "resolved": 1,
+    "censored": 3,
+    "censored_rate": 0.75
+   },
+   "belief_regression": {
+    "opportunities": 23,
+    "regressions": 4,
+    "rate": 0.1739
+   }
+  },
+  "tripops_w4": {
+   "maintenance_curve": [
+    0.6923,
+    0.6923,
+    0.5385,
+    0.6923,
+    0.5385
+   ],
+   "update_lag": {
+    "transitions": 5,
+    "mean_lag": 0,
+    "resolved": 3,
+    "censored": 2,
+    "censored_rate": 0.4
+   },
+   "belief_regression": {
+    "opportunities": 30,
+    "regressions": 5,
+    "rate": 0.1667
+   }
+  },
+  "shopops_w1": {
+   "maintenance_curve": [
+    0.8,
+    1,
+    0.8,
+    0.8,
+    0.6
+   ],
+   "update_lag": {
+    "transitions": 3,
+    "mean_lag": 0,
+    "resolved": 3,
+    "censored": 0,
+    "censored_rate": 0.0
+   },
+   "belief_regression": {
+    "opportunities": 15,
+    "regressions": 4,
+    "rate": 0.2667
+   }
+  },
+  "shopops_w2": {
+   "maintenance_curve": [
+    0.5,
+    0.75,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "update_lag": {
+    "transitions": 3,
+    "mean_lag": 0,
+    "resolved": 2,
+    "censored": 1,
+    "censored_rate": 0.3333
+   },
+   "belief_regression": {
+    "opportunities": 8,
+    "regressions": 1,
+    "rate": 0.125
+   }
+  },
+  "shopops_w3": {
+   "maintenance_curve": [
+    0.8571,
+    0.8571,
+    0.8571,
+    0.7143,
+    0.8571
+   ],
+   "update_lag": {
+    "transitions": 3,
+    "mean_lag": 0,
+    "resolved": 3,
+    "censored": 0,
+    "censored_rate": 0.0
+   },
+   "belief_regression": {
+    "opportunities": 20,
+    "regressions": 1,
+    "rate": 0.05
+   }
+  },
+  "eduops_w1": {
+   "maintenance_curve": [
+    0.8421,
+    0.6842,
+    0.6842,
+    0.5263,
+    0.3684
+   ],
+   "update_lag": {
+    "transitions": 26,
+    "mean_lag": 0.2667,
+    "resolved": 15,
+    "censored": 11,
+    "censored_rate": 0.4231
+   },
+   "belief_regression": {
+    "opportunities": 38,
+    "regressions": 9,
+    "rate": 0.2368
+   }
+  },
+  "eduops_w2": {
+   "maintenance_curve": [
+    0.68,
+    0.64,
+    0.64,
+    0.64,
+    0.56
+   ],
+   "update_lag": {
+    "transitions": 31,
+    "mean_lag": 0.3158,
+    "resolved": 19,
+    "censored": 12,
+    "censored_rate": 0.3871
+   },
+   "belief_regression": {
+    "opportunities": 49,
+    "regressions": 7,
+    "rate": 0.1429
+   }
+  },
+  "eduops_w3": {
+   "maintenance_curve": [
+    0.7727,
+    0.7727,
+    0.6818,
+    0.5909,
+    0.3636
+   ],
+   "update_lag": {
+    "transitions": 29,
+    "mean_lag": 0.4118,
+    "resolved": 17,
+    "censored": 12,
+    "censored_rate": 0.4138
+   },
+   "belief_regression": {
+    "opportunities": 45,
+    "regressions": 6,
+    "rate": 0.1333
+   }
+  }
+ }
+}

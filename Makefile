@@ -6,7 +6,7 @@ SCIENCE_DB ?= lm_science
 MEMDERIVE_DB ?= lm_memderive
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score
 
 test: test-sql test-py test-security test-science test-memderive
 
@@ -126,7 +126,15 @@ memderive-replay: memderive-db
 	rm -f $(LM_DATA_DIR)/memderive/contexts-lm.jsonl
 	$(PY) testbed/memderive/replay.py --db dbname=$(MEMDERIVE_DB)
 
-# answers via claude -p (subscription), BM25 baseline and layered-memory, end questions
+# answers via claude -p (subscription): BM25, layered-memory v1, hybrid; end questions and maintenance panel
 memderive-answer:
 	$(PY) testbed/memderive/harness.py run --system bm25
 	$(PY) testbed/memderive/harness.py run --system lm
+	$(PY) testbed/memderive/harness.py run --system hybrid
+	for s in bm25 lm hybrid; do $(PY) testbed/memderive/harness.py maintain --system $$s; done
+
+# scores, maintenance metrics and paired tests from cached answers (no model call)
+memderive-score:
+	$(PY) testbed/memderive/harness.py compare --systems bm25 lm hybrid --out testbed/results/memderive-compare.json
+	for s in bm25 lm hybrid; do $(PY) testbed/memderive/harness.py maintain-score --system $$s --out testbed/results/memderive-maintenance-$$s.json; done
+	$(PY) testbed/memderive/significance.py --out testbed/results/memderive-significance.json > /dev/null

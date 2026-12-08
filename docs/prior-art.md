@@ -69,7 +69,9 @@ where this project positions itself.
 3. **Ontology subscriptions** that bring new data without an existing edge
    to the responsible derivers, plus gardener and sample re-derivation.
 4. **Agent memory and world knowledge in one model**, with scopes from
-   public to private.
+   public to private. On MemDerive the maintained state helps only next
+   to raw retrieval (fewer stale answers at equal accuracy), not instead
+   of it (E5, ADR-0029).
 
 Consequence: agent memory is an application on top, not the core. The core
 is the traceable knowledge pool.

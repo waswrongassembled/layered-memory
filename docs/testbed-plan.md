@@ -210,7 +210,7 @@ Eight known weaknesses of the draft. Each countermeasure is implemented as its o
 
 In addition to the three test domains:
 
-1. **MemDerive as a benchmark:** adopt data and check scripts, connect layered-memory as the system under test. Report the result alongside the published values. The own loss-freeness test remains for the test domains.
+1. **MemDerive as a benchmark:** adopt data and check scripts, connect layered-memory as the system under test. Report the result alongside the published values. The own loss-freeness test remains for the test domains. *Deviation (M9, open question 29): a different fixed answer model, so only BM25 in the same run is the yardstick, not the published values.*
 2. **Benefit of the cascade:** PACMI found no significant effect of the cascade on final answers at small memory size. For each test domain, measure from which size and depth the cascade measurably improves answers compared with pure replacement without propagation (ablation: cascade off, direct dependents only, full).
 3. **Independence of evidence:** in domain 2, measure how many `supported_finding` are downgraded when counting independent lineages instead of a simple evidence count, and whether this detects retracted findings earlier.
 

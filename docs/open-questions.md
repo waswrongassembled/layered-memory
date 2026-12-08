@@ -276,3 +276,17 @@
     → **Decided 2026-12-07:** (a). With it E4 stays negative for
     retractions (echo findings are found, 27 of 251, but do not predict
     retractions); positioning reformulated, not cut (ADR-0028).
+29. **MemDerive: answer model, deriver scope, context form (M9,
+    2026-12-07/08):** the paper's fixed external answer model is outside
+    the budget (#6), so results cannot be placed next to the published
+    values as `docs/testbed-plan.md` planned. Deriver scope: generic or
+    per-world rules. After v1 (state cards only) lost clearly to BM25:
+    (a) test a hybrid fixed in advance, (b) accept, (c) iterate further.
+    → **Decided 2026-12-07:** one fixed Claude model (Haiku 5.5 via
+    `claude -p`) for every system, BM25 run alongside as the yardstick;
+    generic derivers only. **Decided 2026-12-08:** (a), then hybrid as
+    the default agent-memory context and positioning as "complements
+    retrieval, fewer stale answers" (ADR-0029). Open: the held-out worlds
+    are spent; any further tuning needs a new split or benchmark version,
+    and a second answer model would show whether the effect depends on
+    Haiku.

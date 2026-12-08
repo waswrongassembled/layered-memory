@@ -563,3 +563,47 @@ visible, they do not detect coordinated fabrication.
 Open: the second extractor measures agreement but does not feed
 `contested`; "sudden accumulations of identically worded evidence"
 (weakness 3) not detected; one topic only.
+
+## 2026-12-07 to 2026-12-08 – M9: MemDerive integration, E5
+
+**Prerequisites.** DeriveMem formal-set-v1.16 snapshot (data CC BY 4.0,
+code Apache-2.0; DerivEval prompts MIT) under `$LM_DATA_DIR/memderive/`
+with SHA-256. Decided with the user: Haiku 5.5 via `claude -p` as the one
+fixed answer model for every system (the paper's model is outside the
+budget, open question 29); generic derivers only.
+
+**Harness.** DerivEval reimplemented where needed (BM25 over session
+documents, k = 15; answer prompt v9; snapshot `score.py` and
+`checkpoint_metrics.py` unchanged). Answers cached per system, model,
+prompt hash and question; reruns make no call.
+
+**Extraction and replay.** One call per session into typed facts (state,
+retract, policy, complete): 781 sessions, 0 failures. `md.facts` and
+`md.state` (history with the retracting event). All 10 worlds (4,692
+events) replayed session by session: loss-free and grounded at every
+step, 0 extraction misses.
+
+**v1 – state cards only.** First context (flat state entries) gave 29 %
+on the dev world tripops_w1; subject cards with linked subjects raised it
+to 46 % there and were frozen before the held-out worlds. Over all 10
+worlds: 49.4 % vs. BM25 57.8 % (236 vs. 110 discordant questions, p
+1e-11), lower in every family and domain, worst on eduops (47.8 vs.
+67.6 %). Fewer stale beliefs (15.9 vs. 19.6 %), refresh 44.4 vs. 41.7 %
+(n.s.). The dev-world tuning did not carry over: the extraction loses
+wording and side facts that set and semantic questions need.
+
+**Hybrid.** Fixed and committed before its run: the first 5 subject cards
+of v1, then the 10 best BM25 sessions (k = 15). 56.0 % vs. 57.8 % (118 vs.
+90, p 0.06), stale beliefs 17.2 vs. 19.6 % (52 vs. 88 questions, p 0.003),
+refresh 48.7 vs. 41.7 % (14 vs. 6 cells, p 0.12), preservation 83.4 vs.
+87.8 % (unchanged cells p 0.69). Semantic family lower (p 0.04, one of
+five tested).
+
+**E5** (ADR-0029), decided with the user: worthwhile in the hybrid form.
+Agent memory = state cards plus raw retrieval; positioning "complements
+retrieval, fewer stale answers", not "more accurate". v1 reported as
+negative. Paired tests in `testbed/memderive/significance.py`, results in
+`testbed/results/memderive-*.json`.
+
+Open: one answer model; held-out worlds now spent for tuning; the rules
+family needs world rules that generic derivers do not have.

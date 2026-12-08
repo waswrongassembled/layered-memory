@@ -6,8 +6,11 @@ across the three test domains. Basis: `docs/testbed-plan.md`,
 deliberately absent; they can only be made reliably after M1 (scope of
 Wikidata) and M3 (runtime per step).
 
-**Status 2026-12-07:** M0–M8 complete (evidence in `docs/journal.md`,
-measurement data in `testbed/results/`). Next: M9 (MemDerive). E4 result:
+**Status 2026-12-08:** M0–M9 complete (evidence in `docs/journal.md`,
+measurement data in `testbed/results/`). Next: M10 (usable MCP server).
+E5 result: state cards alone lose to BM25 on MemDerive; state cards plus
+retrieval match its accuracy with significantly fewer stale answers –
+hybrid context is the default (ADR-0029). E4 result:
 lineages show self-confirmation, not retractions (ADR-0028). M6
 result: the cascade's answer benefit is where the basis is not delivered
 with the claim (ADR-0021). E3 result: Postgres holds up to the 100-fold
@@ -217,6 +220,12 @@ anonymous host); cost of the fixed external answering model. Without
 both: postpone, do not improvise.
 
 Dependencies: M8 (extractor).
+
+**Done 2026-12-08.** DeriveMem formal-set-v1.16, 10 worlds, Haiku 5.5 as
+fixed answerer via the subscription (not the paper's model). Every world
+replayed loss-free. layered-memory alone 49.4 % vs. BM25 57.8 % (p 1e-11);
+hybrid (5 state cards + 10 BM25 sessions) 56.0 % (p 0.06) with fewer
+stale answers (p 0.003). E5: worthwhile in the hybrid form (ADR-0029).
 
 ### M10 – Usable MCP server across three domains
 

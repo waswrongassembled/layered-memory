@@ -18,7 +18,9 @@ researched in 2026 (PACMI, MemTX, StateFuse, MemoRepair, MAP-Graph,
 MemClaw …): adopt it, don't reinvent it. Own contribution: raw observations
 as the foundation, counting independent lineages (makes self-confirmation
 visible; does not predict retractions, E4/ADR-0028), ontology subscriptions
-for new data, agent memory and world knowledge in one model.
+for new data, agent memory and world knowledge in one model (agent memory as
+state cards plus raw retrieval: fewer stale answers, not more accurate ones,
+E5/ADR-0029).
 → `docs/prior-art.md`, `docs/research/`
 
 ## Architecture in brief
@@ -124,6 +126,11 @@ make science-fetch   # domain 3: OpenAlex selection + works, Retraction Watch (n
 make science-extract # domain 3: paper_claim extraction via claude -p, cached (rerun = no call)
 make science-replay  # domain 3: new DB lm_science, replay month by month + checks
 make test-science    # domain 3 end to end on synthetic data (part of make test)
+make memderive-extract # MemDerive (ADR-0029): fact extraction per session via claude -p, cached
+make memderive-replay  # new DB lm_memderive, replay all worlds, contexts at checkpoints + end
+make memderive-answer  # answers (Haiku via claude -p, cached) for bm25, lm, hybrid
+make memderive-score   # scores, maintenance metrics, paired tests → testbed/results/
+make test-memderive    # MemDerive adapter smoke test, no network/model (part of make test)
 # Screenshots for docs/img/: serve $LM_DATA_DIR/viz via `python -m http.server`
 # (file:// is blocked for Playwright), capture sections, stop the server.
 
@@ -145,6 +152,7 @@ order. New schema files and examples are tested automatically.
 | `examples/` | Scenarios with `assert` (= tests) |
 | `testbed/security/` | Domain 2 (PyPI + OSV): fetch, resolver, derivers, replay (ADR-0023) |
 | `testbed/science/` | Domain 3 (OpenAlex + Retraction Watch): fetch, model extraction, derivers, replay, acceptance (ADR-0026) |
+| `testbed/memderive/` | MemDerive benchmark: harness (BM25, prompt v9, scoring), extraction, derivers, replay, hybrid context, significance (ADR-0029) |
 | `docs/img/<testbed>/` | Screenshots of the view per testbed |
 | `docs/testbed-plan.md` | Testbeds, weaknesses, bottleneck measurement |
 | `docs/open-questions.md` | Open decisions |
