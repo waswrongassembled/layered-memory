@@ -11,6 +11,8 @@ versions and range events) is checked for
     node-semver's satisfies on the ranges as an npm range, with and without
     includePrerelease (reported; npm's own pre-release rule differs from
     OSV's plain order)
+  - ranges (FriendsOfPHP): every COMPOSER range against Semver::satisfies
+    on its constraint string, for 20 random Packagist versions per entry
   - ranges (Packagist): in_ranges for every enumerated version of an OSV
     entry against Composer's Semver::satisfies on the ranges written as a
     Composer constraint (the form GHSA takes them from); the OSV
@@ -242,6 +244,28 @@ def check_npm_ranges(sample=20, seed=20261208):
             "examples": plain[:5], "examples_include_prerelease": incl[:5]}
 
 
+def check_fop_ranges(sample=20, seed=20261208):
+    import friendsofphp
+    pool = [v for v in osv_versions("Packagist") if versions.composer_normalize(v) is not None]
+    rng = random.Random(seed)
+    cases = []
+    for raw in friendsofphp.records():
+        ranges = raw["affected"][0]["ranges"]
+        if not ranges:
+            continue
+        constraint = " || ".join(",".join(f"{op}{v}" for op, v in r["constraints"]) for r in ranges)
+        bounds = [v for r in ranges for _, v in r["constraints"]]
+        for v in set(bounds + rng.sample(pool, sample)):
+            if versions.composer_normalize(v) is not None:
+                cases.append((v, constraint, versions.in_ranges("Packagist", v, ranges)))
+    phar = str(Path(shutil.which("composer")).resolve())
+    ref = json.loads(subprocess.run(["php", "-d", "memory_limit=4G", "-r", PHP_RANGES, phar],
+                                    input=json.dumps([[v, c] for v, c, _ in cases]),
+                                    capture_output=True, text=True, check=True).stdout)
+    mismatch = [(v, c, o, t) for (v, c, o), t in zip(cases, ref) if o != t]
+    return {"cases": len(cases), "mismatch_vs_composer": len(mismatch), "examples": mismatch[:10]}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--partners", type=int, default=20)
@@ -252,6 +276,7 @@ def main(argv=None):
     res = {e: check(e, args.partners, args.seed) for e in args.ecosystems}
     if "Packagist" in args.ecosystems:
         res["Packagist_ranges"] = check_ranges()
+        res["FriendsOfPHP_ranges"] = check_fop_ranges()
     if "npm" in args.ecosystems:
         res["npm_ranges"] = check_npm_ranges()
     print(json.dumps(res, indent=1))
@@ -259,7 +284,8 @@ def main(argv=None):
         Path(args.out).write_text(json.dumps(res, indent=1) + "\n")
     ok = all(r["validity_mismatch"] == r["normalize_mismatch"] == r["order_mismatch"] == 0
              for e, r in res.items() if e in osv.ECOSYSTEMS)
-    ok = ok and res.get("Packagist_ranges", {}).get("mismatch_vs_composer", 0) == 0
+    ok = ok and all(res.get(k, {}).get("mismatch_vs_composer", 0) == 0
+                    for k in ("Packagist_ranges", "FriendsOfPHP_ranges"))
     return 0 if ok else 1
 
 

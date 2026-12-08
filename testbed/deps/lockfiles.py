@@ -39,7 +39,7 @@ import load_l0  # noqa: E402
 
 ACTOR = "00000000-0000-0000-0001-000000000022"
 NS = uuid.UUID("5d0c7a1e-2b1f-4c55-9a51-6c6d1e0a0005")
-LOCKFILES = {"composer.lock": "Packagist", "package-lock.json": "npm"}
+LOCKFILES = derive.LOCKFILES
 DEFAULT_SINCE = "2024-01-01"
 
 
@@ -70,42 +70,7 @@ def ensure_scopes(conn, cfg):
                         (project_scope(org, p["key"]), org_scope(org), f"project:{p['key']}"))
 
 
-# -- parsing ------------------------------------------------------------------------
-
-def parse_composer(text):
-    data = json.loads(text)
-    out = set()
-    for section, dev in (("packages", False), ("packages-dev", True)):
-        for p in data.get(section) or []:
-            out.add((p["name"].lower(), str(p["version"]), dev))
-    return out
-
-
-def parse_npm(text):
-    data = json.loads(text)
-    out = set()
-    if data.get("packages"):  # lockfileVersion 2 and 3
-        for path, p in data["packages"].items():
-            if not path or p.get("link") or "version" not in p or "node_modules/" not in path:
-                continue
-            out.add((path.rsplit("node_modules/", 1)[1], str(p["version"]), bool(p.get("dev"))))
-        return out
-
-    def walk(deps):  # lockfileVersion 1
-        for name, p in (deps or {}).items():
-            if "version" in p and not str(p["version"]).startswith(("file:", "link:")):
-                out.add((name, str(p["version"]), bool(p.get("dev"))))
-            walk(p.get("dependencies"))
-    walk(data.get("dependencies"))
-    return out
-
-
-def lockfile_payload(key, path, ecosystem, commit, text):
-    entries = parse_composer(text) if ecosystem == "Packagist" else parse_npm(text)
-    locked = [{"name": n, "version": v, "dev": d} for n, v, d in sorted(entries)]
-    return {"entity": f"{key}/{path}", "project": key, "path": path, "ecosystem": ecosystem, "commit": commit,
-            "packages": sorted({derive.package_key(ecosystem, n) for n, _, _ in entries}), "locked": locked}
-
+# -- parsing: derive.parse_composer, derive.parse_npm, derive.lockfile_payload ----------
 
 # -- git ----------------------------------------------------------------------------
 
@@ -178,7 +143,7 @@ def plan_project(org, project, current, git_history=history, lockfiles=tracked_l
                 stats["deleted"] += 1
                 continue
             try:
-                payload = lockfile_payload(key, path, ecosystem, commit, text)
+                payload = derive.lockfile_payload(key, path, ecosystem, commit, text)
             except (ValueError, KeyError, TypeError):
                 stats["unparsable"] += 1
                 continue

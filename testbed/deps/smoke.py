@@ -9,11 +9,15 @@ the worker until idle:
      and one advisory that cannot be evaluated; a/npm exposed to a
      left-pad advisory (only the top-level 1.0.0, not the nested 1.3.0) and
      to a malicious package; b exposed to CVE-1; an advisory of a package no
-     project uses is not loaded
+     project uses is loaded all the same (the public selection must not
+     depend on private lockfiles)
   2. the left-pad advisory narrows its range -> a/npm no longer exposed to it
      (public change reaches the project scope through fan-out)
   3. the Drupal advisory is withdrawn -> CVE-1 rests on one lineage
   4. project a upgrades acme/lib past the fix -> CVE-1 gone for a, still in b
+  5. CI of project b pushes a fixed lockfile over MCP (record_observation
+     with b's token) -> b no longer exposed; b cannot read a's exposure;
+     malformed content, other terms and a public token are refused
 Every step: claims equal a recomputation from current L0 (loss-free), every
 claim input is a current observation, project b's job cannot see project a's
 lockfiles (row-level security), a rerun inserts nothing.
@@ -185,9 +189,10 @@ def main():
             assert v["GHSA-bbbb-3333-bbbb"]["packages"] == [{"name": "left-pad", "version": "1.0.0", "dev": False}]
             assert v["MAL-2025-0001"]["malicious"] and ex[a_n]["value"]["malicious"]
             assert set(vulns(ex, b_c)) == {"CVE-2025-0001"}
-            with conn.cursor() as cur:
-                cur.execute("select count(*) from observations where payload->>'entity' = 'GHSA-cccc-4444-cccc'")
-                assert cur.fetchone()[0] == 0, "advisory of an unused package loaded"
+            with conn.cursor() as cur:  # all advisories are public, independent of any lockfile
+                cur.execute("""select scope_id::text from observations
+                                where payload->>'entity' = 'GHSA-cccc-4444-cccc'""")
+                assert [r[0] for r in cur.fetchall()] == [derive.SCOPE_PUBLIC], "advisory not loaded to public"
             before_b = ex[b_c]["version"]
 
             ex = cycle(2)
@@ -203,6 +208,45 @@ def main():
             assert vulns(ex, a_c) == {}, vulns(ex, a_c)
             assert ex[a_c]["value"]["commit"] != ex[b_c]["value"]["commit"]
             assert set(vulns(ex, b_c)) == {"CVE-2025-0001"}
+
+            # 5. CI push over MCP: project b records a new lockfile with its own token
+            import mcp_core
+            with conn.cursor() as cur:
+                cur.execute("""insert into actors (id, kind, display_name) values
+                               ('00000000-0000-0000-0010-0000000000e1', 'service', 'ci') on conflict do nothing""")
+                cur.execute("select issue_access_token('00000000-0000-0000-0010-0000000000e1', %s, 'smoke ci')",
+                            (lockfiles.project_scope("demo", "b"),))
+                tok_b = cur.fetchone()[0]
+                cur.execute("select issue_access_token('00000000-0000-0000-0010-0000000000e1', %s, 'smoke public')",
+                            (derive.SCOPE_PUBLIC,))
+                tok_pub = cur.fetchone()[0]
+            sb = mcp_core.Session.from_token(f"dbname={DB}", tok_b)
+            closers.append(sb.close)
+            r = sb.record_observation("dep.lockfile", "composer.lock", composer_lock("1.1.0"), ref="ci-1")
+            assert r["status"] == "recorded" and r["supersedes"], r
+            assert sb.record_observation("dep.lockfile", "composer.lock", composer_lock("1.1.0"),
+                                         ref="ci-1")["status"] == "unchanged"
+            for bad in (lambda: sb.record_observation("dep.lockfile", "composer.lock", "{not json"),
+                        lambda: sb.record_observation("dep.lockfile", "Gemfile.lock", "x"),
+                        lambda: sb.record_observation("dep.advisory", "x", "{}")):
+                try:
+                    bad()
+                    raise AssertionError("bad record accepted")
+                except ValueError:
+                    pass
+            sp = mcp_core.Session.from_token(f"dbname={DB}", tok_pub)
+            closers.append(sp.close)
+            try:
+                sp.record_observation("dep.lockfile", "composer.lock", composer_lock("1.0.0"))
+                raise AssertionError("raw data recorded into public")
+            except PermissionError:
+                pass
+            run(PY, str(HERE.parent / "worker.py"), "--db", f"dbname={DB}", "--domain", "deps", "--until-idle")
+            ex = check_step(conn, 5, cfg)
+            assert vulns(ex, b_c) == {} and ex[b_c]["value"]["commit"] == "ci-1", ex[b_c]["value"]
+            rows = sb.query_claims("dep.exposure", b_c)
+            assert len(rows) == 1 and rows[0]["value"]["commit"] == "ci-1", rows
+            assert sb.query_claims("dep.exposure", a_c) == [], "project b reads project a's exposure"
 
             assert lockfiles.fetch(conn, cfg).get("inserted", 0) == 0, "lockfile rerun inserted"
             assert advisories.sync(conn, records(4), now="2025-03-01T00:00:00Z")["inserted"] == 0, "sync rerun"

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Advisory sync (roadmap M11, ADR-0031): OSV exports -> dep.advisory in public.
+"""Advisory sync (roadmap M11, ADR-0031): OSV exports and FriendsOfPHP -> dep.advisory in public.
 
-Only advisories of packages that occur in at least one current lockfile are
-loaded (fetch only what is needed; the npm export alone has ~226,000
-malware entries). Each run compares the export with the current
-observations:
+All advisories of the supported ecosystems are loaded, including the npm
+malware entries (~242,000 records). The selection must not depend on
+lockfiles: advisories live in public, so a selection by the packages of
+private projects would tell every reader of public which packages some
+project uses – a malware entry would reveal a compromised project (security
+review of M11, decided 2026-12-08). Each run compares the export with the
+current observations:
 
   new record             -> source observation
   changed record         -> source observation superseding the previous one
@@ -42,13 +45,6 @@ ACTOR = "00000000-0000-0000-0001-000000000021"
 NS = uuid.UUID("5d0c7a1e-2b1f-4c55-9a51-6c6d1e0a0004")
 
 
-def needed_packages(conn):
-    with conn.cursor() as cur:
-        cur.execute("""select distinct jsonb_array_elements_text(payload->'packages') from observations o
-                        where term_id = 'dep.lockfile' and kind = 'source' and observation_is_current(o.id)""")
-        return {r[0] for r in cur.fetchall()}
-
-
 def current_advisories(conn):
     with conn.cursor() as cur:
         cur.execute("""select payload->>'entity', id::text, payload from observations o
@@ -56,14 +52,14 @@ def current_advisories(conn):
         return {e: (i, p) for e, i, p in cur.fetchall()}
 
 
-def plan(records, needed, current, now):
+def plan(records, current, now):
     """Observations to insert for one sync. records: reduced OSV records of
     all supported ecosystems (the complete exports)."""
     out, stats, seen = [], Counter(), set()
     for rec in records:
-        packages = derive.advisory_packages(rec)
-        if not needed & set(packages) and rec["id"] not in current:
+        if rec["id"] in seen:  # records about both ecosystems are in both exports
             continue
+        packages = derive.advisory_packages(rec)
         seen.add(rec["id"])
         prev = current.get(rec["id"])
         base = {"scope_id": derive.SCOPE_PUBLIC, "term_id": "dep.advisory", "conditions": {},
@@ -95,17 +91,22 @@ def plan(records, needed, current, now):
 
 
 def export_records():
+    """OSV exports (Packagist, npm) and FriendsOfPHP, reduced."""
+    import friendsofphp
     for eco in derive.ECOSYSTEMS:
         for raw in osv.records(eco):
             rec = derive.reduce_record(raw)
             if rec is not None:
                 yield rec
+    for raw in friendsofphp.records():
+        rec = derive.reduce_record(raw)
+        if rec is not None:
+            yield rec
 
 
 def sync(conn, records=None, now=None):
     now = now or datetime.now(timezone.utc).isoformat()
-    obs, stats = plan(export_records() if records is None else records, needed_packages(conn),
-                      current_advisories(conn), now)
+    obs, stats = plan(export_records() if records is None else records, current_advisories(conn), now)
     stats["inserted"] = load_l0.load(conn, obs)
     return dict(stats)
 
@@ -118,8 +119,7 @@ def main(argv=None):
     import psycopg
     with psycopg.connect(args.db) as conn:
         if args.dry_run:
-            obs, stats = plan(export_records(), needed_packages(conn), current_advisories(conn),
-                              datetime.now(timezone.utc).isoformat())
+            obs, stats = plan(export_records(), current_advisories(conn), datetime.now(timezone.utc).isoformat())
             print(json.dumps(dict(stats)))
             return 0
         print(json.dumps(sync(conn)))

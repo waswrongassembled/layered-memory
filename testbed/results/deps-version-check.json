@@ -31,6 +31,11 @@
   "composer_rejects_constraint": 0,
   "constraints": []
  },
+ "FriendsOfPHP_ranges": {
+  "cases": 55999,
+  "mismatch_vs_composer": 0,
+  "examples": []
+ },
  "npm_ranges": {
   "cases": 240004,
   "mismatch_vs_satisfies": 7775,
@@ -43,7 +48,7 @@
     false
    ],
    [
-    "2.0.0-beta",
+    "1.0.0-beta.59",
     ">=0.0.0-0 <2.1.2",
     true,
     false
@@ -61,7 +66,7 @@
     false
    ],
    [
-    "1.0.0-beta.59",
+    "2.0.0-beta",
     ">=0.0.0-0 <2.1.2",
     true,
     false

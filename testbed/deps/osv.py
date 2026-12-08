@@ -74,5 +74,8 @@ def records(eco: str):
 
 
 if __name__ == "__main__":
+    import friendsofphp
     for e in sys.argv[1:] or ECOSYSTEMS:
         print(e, refresh(e))
+    if not sys.argv[1:]:
+        print("FriendsOfPHP", friendsofphp.refresh())

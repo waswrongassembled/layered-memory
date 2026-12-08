@@ -15,7 +15,7 @@ in-process callers (acceptance scripts).
 Tools per docs/mcp-interface.md: query_claims, get_provenance, get_history,
 get_observations, list_terms, recall, answer, list_rules, wave_status,
 propose_claim, report_contradiction, get_proposal, record_episode,
-list_affected_episodes.
+record_observation, list_affected_episodes.
 """
 
 import datetime as _dt
@@ -68,6 +68,21 @@ def recall_renderers():
         for m in pool.MODULES.values():
             _RENDERERS.update(getattr(m, "RECALL_TEXT", {}))
     return _RENDERERS
+
+
+_INGEST = None
+
+
+def ingest_functions():
+    """term -> ingest function from the domain modules (INGEST), via pool.py."""
+    global _INGEST
+    if _INGEST is None:
+        recall_renderers()  # loads pool once, keeping the caller's modules
+        import pool
+        _INGEST = {}
+        for m in pool.MODULES.values():
+            _INGEST.update(getattr(m, "INGEST", {}))
+    return _INGEST
 
 
 def _flat_text(values):
@@ -136,11 +151,11 @@ class Session:
             cur.execute("select set_config('app.scope', %s, false)", (self.scope_id,))
         self.writer = psycopg.connect(dsn, autocommit=True)
         with self.writer.cursor() as cur:
-            cur.execute("select kind from scopes where id = %s", (self.scope_id,))
+            cur.execute("select kind, name from scopes where id = %s", (self.scope_id,))
             row = cur.fetchone()
             if row is None:
                 raise ValueError(f"unknown scope {scope_id}")
-            self.scope_kind = row[0]
+            self.scope_kind, self.scope_name = row
             cur.execute("insert into mcp_sessions (scope_id, actor_id) values (%s, %s) returning id",
                         (self.scope_id, self.actor_id))
             self.id = str(cur.fetchone()[0])
@@ -523,6 +538,40 @@ class Session:
             cur.execute("select count(*) from episode_reads where episode_observation_id = %s", (ep,))
             n = cur.fetchone()[0]
         return {"episode_id": ep, "read_set_edges": n}
+
+    def record_observation(self, term, source, content, ref=None, observed_at=None):
+        """Raw data (L0) into the session's own scope, never public: the term's
+        ingest function from the domain modules (INGEST) parses and checks the
+        content, so a client cannot store a malformed payload. Supersedes the
+        current observation of the same entity in this scope; the same content
+        under the same ref is stored once (deterministic id)."""
+        if self.scope_kind == "public":
+            raise PermissionError("raw data is not recorded into the public scope over MCP")
+        ingest = ingest_functions().get(term)
+        if ingest is None:
+            raise ValueError(f"term {term} takes no raw data over MCP (ingest terms: {sorted(ingest_functions())})")
+        key = self.scope_name.split(":", 1)[-1]
+        payload, lineage = ingest(key, source, content, ref)
+        oid = str(uuid.uuid5(uuid.UUID("5d0c7a1e-2b1f-4c55-9a51-6c6d1e0a0006"),
+                             f"{self.scope_id}|{term}|{payload['entity']}|{ref or ''}|{json.dumps(payload, sort_keys=True)}"))
+        with self.writer.cursor() as cur:
+            cur.execute("""select id from observations o
+                            where scope_id = %s and term_id = %s and payload->>'entity' = %s
+                              and observation_is_current(o.id) order by observed_at desc limit 1""",
+                        (self.scope_id, term, payload["entity"]))
+            prev = cur.fetchone()
+            if prev and str(prev[0]) == oid:
+                return {"observation_id": oid, "status": "unchanged", "entity": payload["entity"]}
+            cur.execute("""insert into observations (id, scope_id, kind, term_id, payload, conditions, lineage_key,
+                                                     observed_at, recorded_by, supersedes_observation_id)
+                           values (%s, %s, 'source', %s, %s::jsonb, '{}'::jsonb, %s, coalesce(%s::timestamptz, now()),
+                                   %s, %s)
+                           on conflict (id) do nothing""",
+                        (oid, self.scope_id, term, json.dumps(payload), lineage, observed_at, self.actor_id,
+                         prev[0] if prev else None))
+            status = "recorded" if cur.rowcount else "unchanged"
+        return {"observation_id": oid, "status": status, "entity": payload["entity"],
+                "supersedes": str(prev[0]) if prev and status == "recorded" else None}
 
     def list_affected_episodes(self, include_acknowledged=False):
         with self.writer.cursor() as cur:

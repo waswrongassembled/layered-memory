@@ -15,6 +15,7 @@ project scopes: the advisory subscription fans out into descendant scopes
 
 from __future__ import annotations
 
+import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -28,7 +29,7 @@ from derivers import SCOPE_PUBLIC, Deriver, Result, obs_input, target  # noqa: E
 
 ECOSYSTEMS = ("Packagist", "npm")
 SEVERITY_ORDER = {"UNKNOWN": 0, "LOW": 1, "MODERATE": 2, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
-LINEAGES = {"GHSA": "ghsa", "DRUPAL": "drupal", "MAL": "ossf-malicious-packages"}
+LINEAGES = {"GHSA": "ghsa", "DRUPAL": "drupal", "MAL": "ossf-malicious-packages", "FRIENDSOFPHP": "friendsofphp"}
 
 
 def package_key(ecosystem, name):
@@ -45,7 +46,7 @@ def reduce_record(rec):
     Packagist/npm entries of `affected`. Details, references and credits
     (names of people) are dropped. None if no supported package."""
     affected = [{"ecosystem": a["package"]["ecosystem"], "name": a["package"]["name"],
-                 "ranges": [r for r in a.get("ranges", []) if r.get("type") in ("ECOSYSTEM", "SEMVER")],
+                 "ranges": [r for r in a.get("ranges", []) if r.get("type") in ("ECOSYSTEM", "SEMVER", "COMPOSER")],
                  "versions": a.get("versions", [])}
                 for a in rec.get("affected", []) if a.get("package", {}).get("ecosystem") in ECOSYSTEMS]
     if not affected:
@@ -67,6 +68,69 @@ def verdict(ecosystem, version, affected_entry):
         if v == version or versions.compare(ecosystem, v, version) == 0:
             return True
     return versions.in_ranges(ecosystem, version, affected_entry.get("ranges", []))
+
+
+# ---------------------------------------------------------------------------
+# lockfiles (lockfiles.py from git, record_observation over MCP)
+# ---------------------------------------------------------------------------
+
+LOCKFILES = {"composer.lock": "Packagist", "package-lock.json": "npm"}
+MAX_LOCKFILE_BYTES = 20_000_000
+
+
+def parse_composer(text):
+    data = json.loads(text)
+    out = set()
+    for section, dev in (("packages", False), ("packages-dev", True)):
+        for p in data.get(section) or []:
+            out.add((p["name"].lower(), str(p["version"]), dev))
+    return out
+
+
+def parse_npm(text):
+    data = json.loads(text)
+    out = set()
+    if data.get("packages"):  # lockfileVersion 2 and 3
+        for path, p in data["packages"].items():
+            if not path or p.get("link") or "version" not in p or "node_modules/" not in path:
+                continue
+            out.add((path.rsplit("node_modules/", 1)[1], str(p["version"]), bool(p.get("dev"))))
+        return out
+
+    def walk(deps):  # lockfileVersion 1
+        for name, p in (deps or {}).items():
+            if "version" in p and not str(p["version"]).startswith(("file:", "link:")):
+                out.add((name, str(p["version"]), bool(p.get("dev"))))
+            walk(p.get("dependencies"))
+    walk(data.get("dependencies"))
+    return out
+
+
+def lockfile_payload(key, path, ecosystem, commit, text):
+    entries = parse_composer(text) if ecosystem == "Packagist" else parse_npm(text)
+    locked = [{"name": n, "version": v, "dev": d} for n, v, d in sorted(entries)]
+    return {"entity": f"{key}/{path}", "project": key, "path": path, "ecosystem": ecosystem, "commit": commit,
+            "packages": sorted({package_key(ecosystem, n) for n, _, _ in entries}), "locked": locked}
+
+
+
+def ingest_lockfile(project, source, content, ref=None):
+    """MCP record_observation for dep.lockfile: raw lockfile text -> payload.
+    source = path of the lockfile in the repository, ref = commit."""
+    name = source.rsplit("/", 1)[-1]
+    if name not in LOCKFILES:
+        raise ValueError(f"not a supported lockfile: {source} (composer.lock, package-lock.json)")
+    if len(content.encode()) > MAX_LOCKFILE_BYTES:
+        raise ValueError("lockfile too large")
+    try:
+        payload = lockfile_payload(project, source, LOCKFILES[name], ref, content)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ValueError(f"lockfile cannot be parsed: {exc}") from None
+    return payload, f"repo:{project}"
+
+
+# term -> ingest function for MCP record_observation (mcp_core, ADR-0031)
+INGEST = {"dep.lockfile": ingest_lockfile}
 
 
 # ---------------------------------------------------------------------------

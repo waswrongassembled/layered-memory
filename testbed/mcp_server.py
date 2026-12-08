@@ -38,7 +38,8 @@ DSN = os.environ.get("LM_DB", "dbname=lm_pool")
 INSTRUCTIONS = """Traceable knowledge pool. Read with typed tools (list_terms, query_claims, answer,
 get_provenance, get_history, get_observations) or with recall for agent memory (state cards plus
 raw observations by relevance). Every result carries ids: cite version_id / observation_id.
-Write only through propose_claim / report_contradiction (with evidence) and record_episode."""
+Write only through propose_claim / report_contradiction (with evidence), record_episode and
+record_observation (raw data such as lockfiles, into the session's own scope)."""
 
 _sessions: dict = {}
 _lock = threading.Lock()
@@ -172,6 +173,15 @@ def register_tools(server: MCPServer) -> None:
         """After finishing a task: store the episode. All claims read in this session become
         its dependencies (read set)."""
         return session().record_episode(task, approach, result, success)
+
+    @server.tool()
+    def record_observation(term: str, source: str, content: str, ref: str | None = None,
+                           observed_at: str | None = None) -> dict:
+        """Record raw data into the session's own scope (never public), e.g. a lockfile from CI:
+        term 'dep.lockfile', source = path in the repository ('composer.lock', 'web/package-lock.json'),
+        content = the file's text, ref = commit. Parsed and checked on the server; a new version
+        supersedes the previous one and the dependent claims are recomputed."""
+        return session().record_observation(term, source, content, ref, observed_at)
 
     @server.tool()
     def list_affected_episodes(include_acknowledged: bool = False) -> list[dict]:

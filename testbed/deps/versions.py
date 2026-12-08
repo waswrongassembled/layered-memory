@@ -202,7 +202,8 @@ def _bound(ecosystem: str, raw: str) -> str:
 
 def in_ranges(ecosystem: str, version: str, ranges: list) -> bool | None:
     """OSV range evaluation (ECOSYSTEM and SEMVER ranges; GIT ranges are
-    skipped). None if the version or a bound of a range that could match has
+    skipped), plus COMPOSER ranges (a conjunction of Composer constraints,
+    from FriendsOfPHP; one range per branch, the ranges are ORed). None if the version or a bound of a range that could match has
     no order in the ecosystem (cannot be evaluated).
     Packagist: bounds read as Composer does (_bound); last_affected is an
     inclusive upper bound and keeps its pre-releases."""
@@ -210,6 +211,13 @@ def in_ranges(ecosystem: str, version: str, ranges: list) -> bool | None:
         return None
     unknown = False
     for r in ranges:
+        if r.get("type") == "COMPOSER" and ecosystem == "Packagist":
+            hit = _composer_conjunction(version, r.get("constraints", []))
+            if hit is None:
+                unknown = True
+            elif hit:
+                return True
+            continue
         if r.get("type") not in ("ECOSYSTEM", "SEMVER"):
             continue
         events = r.get("events", [])
@@ -234,6 +242,30 @@ def in_ranges(ecosystem: str, version: str, ranges: list) -> bool | None:
         if affected:
             return True
     return None if unknown else False
+
+
+_OPS = {"<": lambda c: c < 0, "<=": lambda c: c <= 0, ">": lambda c: c > 0, ">=": lambda c: c >= 0,
+        "==": lambda c: c == 0, "=": lambda c: c == 0, "!=": lambda c: c != 0}
+
+
+def _composer_conjunction(version, constraints):
+    """All of [[op, bound], ...] hold, as Composer's parseConstraint reads
+    them ('<' and '>=' bounds without a stability suffix take '-dev').
+    None if a bound has no order."""
+    for op, raw in constraints:
+        if op not in _OPS:
+            return None
+        n = composer_normalize(raw)
+        if n is None:
+            return None
+        if op in ("<", ">=") and not _CONSTRAINT_SUFFIX.search(raw.lower()) and not raw.startswith("dev-"):
+            n += "-dev"
+        c = compare("Packagist", version, n)
+        if c is None:
+            return None
+        if not _OPS[op](c):
+            return False
+    return True
 
 
 def _sorted_events(ecosystem, events):

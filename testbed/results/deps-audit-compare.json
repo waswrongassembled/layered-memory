@@ -1,0 +1,34 @@
+{
+ "php-app/composer.lock": {
+  "audit_findings": 61,
+  "matched": 61,
+  "missed": 0,
+  "missed_examples": [],
+  "missed_unevaluable_package": 0,
+  "extra_groups": 0,
+  "extra_examples": [],
+  "packages": {
+   "audit": 6,
+   "ours": 6,
+   "both": 6,
+   "only_audit": [],
+   "only_ours": []
+  }
+ },
+ "js-app/package-lock.json": {
+  "audit_findings": 81,
+  "matched": 81,
+  "missed": 0,
+  "missed_examples": [],
+  "missed_unevaluable_package": 0,
+  "extra_groups": 0,
+  "extra_examples": [],
+  "packages": {
+   "audit": 15,
+   "ours": 15,
+   "both": 15,
+   "only_audit": [],
+   "only_ours": []
+  }
+ }
+}
