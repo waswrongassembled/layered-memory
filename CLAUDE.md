@@ -38,7 +38,10 @@ E5/ADR-0029).
 - Models: read via MCP (typed), write only as `proposals` with mandatory
   evidence.
 - Scopes as a tree `public → org → project/user`; edges only to the own
-  scope or ancestors.
+  scope or ancestors. A claim lives in the deepest scope of its inputs;
+  derivers read under row-level security of the job's scope.
+- MCP: scope and actor only from an access token (stdio `LM_TOKEN`, HTTP
+  bearer); free text only in `recall` (state cards + raw observations).
 
 → `docs/architecture.md`, `docs/adr/`, `docs/mcp-interface.md`,
 `docs/validation.md`
@@ -134,8 +137,21 @@ make test-memderive    # MemDerive adapter smoke test, no network/model (part of
 # Screenshots for docs/img/: serve $LM_DATA_DIR/viz via `python -m http.server`
 # (file:// is blocked for Playwright), capture sections, stop the server.
 
-# Add the MCP server (stdio) to Claude Code; scope/actor via LM_SCOPE/LM_ACTOR
-claude mcp add layered-memory -- ~/.venvs/layered-memory/bin/python testbed/mcp_server.py
+make pool-db         # M10: new DB lm_pool, schema + all four ontologies (ADR-0030)
+make pool-replay     # M10: Wikidata, science, MemDerive (scope per world), security into lm_pool + pool worker
+~/.venvs/layered-memory/bin/python testbed/pool_acceptance.py   # M10 acceptance on a copy of lm_pool
+~/.venvs/layered-memory/bin/python testbed/load_test.py --db dbname=lm_pool --workload pool --out F  # no other load
+~/.venvs/layered-memory/bin/python testbed/memderive/mcp_context_check.py  # recall vs E5 hybrid context, offline
+
+# Access tokens (scope + actor come only from the token; printed once, stored as SHA-256;
+# never put a token into the repo, logs or chat)
+~/.venvs/layered-memory/bin/python scripts/issue_token.py --db dbname=lm_pool --scope <uuid> --actor <uuid> --label <text>
+~/.venvs/layered-memory/bin/python scripts/issue_token.py --db dbname=lm_pool --list   # or --revoke <id>
+
+# MCP server: stdio with LM_TOKEN, or streamable HTTP with a bearer token per request
+claude mcp add layered-memory -e LM_DB=dbname=lm_pool -e LM_TOKEN=<token> -- \
+    ~/.venvs/layered-memory/bin/python testbed/mcp_server.py
+~/.venvs/layered-memory/bin/python testbed/mcp_server.py --http --port 8765
 ```
 
 `scripts/test.sh` loads `schema/*.sql` and `examples/*.sql` in file name
@@ -153,6 +169,9 @@ order. New schema files and examples are tested automatically.
 | `testbed/security/` | Domain 2 (PyPI + OSV): fetch, resolver, derivers, replay (ADR-0023) |
 | `testbed/science/` | Domain 3 (OpenAlex + Retraction Watch): fetch, model extraction, derivers, replay, acceptance (ADR-0026) |
 | `testbed/memderive/` | MemDerive benchmark: harness (BM25, prompt v9, scoring), extraction, derivers, replay, hybrid context, significance (ADR-0029) |
+| `testbed/mcp_server.py`, `testbed/mcp_core.py` | MCP server (stdio/HTTP, token auth) and its tools incl. `recall`, proposals, contradictions (ADR-0030) |
+| `testbed/review.py`, `testbed/pool.py` | Review pipeline for proposals (rule checkers); derivers of all domains for the pool worker |
+| `scripts/issue_token.py` | Issue, list, revoke access tokens |
 | `docs/img/<testbed>/` | Screenshots of the view per testbed |
 | `docs/testbed-plan.md` | Testbeds, weaknesses, bottleneck measurement |
 | `docs/open-questions.md` | Open decisions |

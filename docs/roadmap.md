@@ -6,8 +6,11 @@ across the three test domains. Basis: `docs/testbed-plan.md`,
 deliberately absent; they can only be made reliably after M1 (scope of
 Wikidata) and M3 (runtime per step).
 
-**Status 2026-12-08:** M0–M9 complete (evidence in `docs/journal.md`,
-measurement data in `testbed/results/`). Next: M10 (usable MCP server).
+**Status 2026-12-08:** M0–M10 complete (evidence in `docs/journal.md`,
+measurement data in `testbed/results/`). M10 result: one MCP server over
+a shared pool of all domains and the MemDerive agent memories, scope from
+access tokens, acceptance passed, E3-size load at 1–2 ms per read, and
+`recall` reproduces the E5 hybrid context exactly (ADR-0030).
 E5 result: state cards alone lose to BM25 on MemDerive; state cards plus
 retrieval match its accuracy with significantly fewer stale answers –
 hybrid context is the default (ADR-0029). E4 result:
@@ -241,6 +244,11 @@ Acceptance:
 - Scope tests: no access to foreign scopes, not even by direct ID
   (MemClaw error class).
 - Load test with the sizes from E3.
+
+Done 2026-12-08 (ADR-0030): all four acceptance points pass
+(`testbed/pool_acceptance.py`, `testbed/load_test.py`); additionally token
+auth over stdio and HTTP, `recall` for agent memory and the E5 transfer
+through the server.
 
 ## Decisions that must be made before or during M0/M1
 

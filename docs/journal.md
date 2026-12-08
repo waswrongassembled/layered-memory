@@ -607,3 +607,46 @@ negative. Paired tests in `testbed/memderive/significance.py`, results in
 
 Open: one answer model; held-out worlds now spent for tuning; the rules
 family needs world rules that generic derivers do not have.
+
+## 2026-12-08 – M10: usable MCP server over one pool
+
+**Decisions** (with the user): one shared database `lm_pool` (world
+knowledge in `public`, one project scope per MemDerive world), access
+tokens bound to actor and scope (SHA-256 only, expiry, revocation; stdio
+`LM_TOKEN`, HTTP bearer), new tool `recall` as the only free-text entry
+point. ADR-0030.
+
+**Schema.** 027: tokens, claims in the deepest scope of their inputs,
+full-text indexes, proposal kind `contradiction`. 028: `claim_evidence_for`
+(seeded recursion, lateral leaf lookup with an `offset 0` fence; the view
+took > 2 min on the 100-fold graph, the function 26 ms) and partial
+indexes for `wave_status` (590 → 1.5 ms). 029, after a security review of
+the changes: proposals citing evidence outside their scope are rejected
+before any check reads it, lineages count only visible observations,
+derivers read under row-level security of the job's scope.
+
+**Pool.** Wikidata, science, MemDerive and security replayed into
+`lm_pool`, then one worker over the derivers of all domains: 1,063 steps,
+all loss-free with provenance, 0 failed jobs. Each domain's loss-free
+check had to be limited to its own terms first.
+
+**Acceptance** (8/8). Two failures on the first run were in the
+acceptance script (Wikidata area units, a contradiction with the
+contradicted role as its "alternative") and one in the code: the
+`finding.target` checker read `value.role`, but a contradiction stores the
+alternative one level deeper, so every contradiction on a checked term was
+rejected. Fixed in `review.py`.
+
+**Load.** Without other load: 595–3,422 reads/s on the 100-fold security
+graph (p50 1–2 ms). The load test found a planner trap in grouped recall
+(a nested loop rescanning the scope per session: 87 → 19 ms after
+fetching hit groups first).
+
+**E5 transfer.** The hybrid context built from `recall` instead of the E5
+code path. First version with Postgres `ts_rank_cd`: 48.4 % vs. hybrid
+56.0 % (p 2e-9), contexts only 30 % overlapping – no IDF. Decided with the
+user to implement the fixed design: `recall` now ranks with BM25 over
+texts rendered by the domain modules; all 1,503 prompts are byte-identical
+to the hybrid's, so the E5 result holds through the server without a new
+model run. Cost of BM25 in Python: recall 18 ms, but one server process
+saturates earlier (open question 30).

@@ -1,0 +1,25 @@
+{
+ "questions": 1503,
+ "prompts_identical_to_hybrid": 1503,
+ "mcp_vs_hybrid": {
+  "session_jaccard_mean": 1.0,
+  "card_jaccard_mean": 1.0
+ },
+ "witness_in_context": {
+  "bm25": {
+   "covered": 618,
+   "questions": 1462,
+   "share": 0.423
+  },
+  "hybrid": {
+   "covered": 711,
+   "questions": 1462,
+   "share": 0.486
+  },
+  "mcp": {
+   "covered": 711,
+   "questions": 1462,
+   "share": 0.486
+  }
+ }
+}

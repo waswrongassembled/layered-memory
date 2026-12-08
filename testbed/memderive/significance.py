@@ -7,11 +7,12 @@ questions answered by both systems with the same answer model:
   - end questions: answer correct (DeriveMem score.py), all / held-out /
     per family; stale-belief hit (lower is better)
   - maintenance panel: refresh cells (gold changed since the previous
-    checkpoint) and unchanged cells
+    checkpoint) and unchanged cells; skipped (null) when one system has no
+    checkpoint answers (system mcp, end questions only)
 
 Reads only the cached answers; makes no model call.
 
-Usage: python testbed/memderive/significance.py --pairs bm25:hybrid bm25:lm lm:hybrid --out F
+Usage: python testbed/memderive/significance.py --pairs bm25:hybrid bm25:lm lm:hybrid hybrid:mcp bm25:mcp --out F
 """
 
 from __future__ import annotations
@@ -88,11 +89,19 @@ def compare_pair(a: str, b: str, model: str) -> dict:
            "by_family": {f: paired({k: v for k, v in ea.items() if v["family"] == f},
                                    {k: v for k, v in eb.items() if v["family"] == f}, ok)
                          for f in sorted({v["family"] for v in ea.values()})}}
+    if not (has_maintenance(a, model) and has_maintenance(b, model)):
+        # system mcp answers end questions only (the pool holds the final state)
+        out["refresh"] = out["unchanged_cells"] = None
+        return out
     ra, ua = maintenance_cells(a, model)
     rb, ub = maintenance_cells(b, model)
     out["refresh"] = paired(ra, rb)
     out["unchanged_cells"] = paired(ua, ub)
     return out
+
+
+def has_maintenance(system: str, model: str) -> bool:
+    return any(r["checkpoint"] for r in harness.load_answers(system, model).values())
 
 
 def main(argv=None):

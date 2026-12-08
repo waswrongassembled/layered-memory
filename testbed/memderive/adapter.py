@@ -43,8 +43,8 @@ def tasks(world: dict, queries: list[dict], checkpoint=None, hybrid=False) -> li
 
 # ---------------------------------------------------------------------------
 # mcp: the hybrid context served by the MCP server's recall tool on the shared
-# pool (M10, ADR-0030): 5 state cards + 10 raw sessions, ranked by Postgres
-# full text instead of BM25, read with a token of the world's project scope.
+# pool (M10, ADR-0030): 5 state cards + 10 raw sessions, ranked by recall's
+# BM25 over the same texts, read with a token of the world's project scope.
 # End questions only (the pool holds the final state, not the checkpoints).
 # ---------------------------------------------------------------------------
 
@@ -59,9 +59,10 @@ def _mcp_session(world: str):
 
         import psycopg
 
-        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        import replay  # memderive/replay.py; import before testbed/ (which has its own replay.py) is on the path
+
+        sys.path.append(str(Path(__file__).resolve().parent.parent))
         import mcp_core
-        import replay
 
         with psycopg.connect(POOL_DSN, autocommit=True) as conn, conn.cursor() as cur:
             cur.execute("""insert into actors (id, kind, display_name)
@@ -90,15 +91,9 @@ def mcp_items(world: str, q: dict) -> list[dict]:
         values = [c["value"] for c in card["claims"] if c["term"] == "md.state"]
         if not values:
             continue
-        parts, ids, since = [], [], []
-        name = next((v["subject"] for v in values if v.get("subject")), card["card"])
-        for v in sorted(values, key=lambda v: v["attribute"]):
-            text, vids = derive.render(v)
-            parts.append(text.split(" · ", 1)[1] if " · " in text else text)
-            ids += vids
-            since.append(v["since"])
-        items.append({"source_id": "state", "timestamp": harness.iso(max(since)), "kind": "state",
-                      "text": f"[event_ids: {', '.join(dict.fromkeys(ids))}] {name}: " + " | ".join(parts)})
+        text, ids, since = derive.card_text(card["card"].split("/", 1)[-1], values)
+        items.append({"source_id": "state", "timestamp": harness.iso(since), "kind": "state",
+                      "text": f"[event_ids: {', '.join(ids)}] {text}"})
     for g in r["observations"]:
         events = [o["payload"]["raw"] for o in g["observations"]]
         items.append({"source_id": g["group"], "timestamp": harness.iso(max(e["time"] for e in events)),

@@ -52,9 +52,14 @@ Excerpt of the ontology, so the model knows valid terms.
 (payload key, e.g. `session`), `within` (`visible` | `own`), `terms`.
 Returns the best **state cards** (all current claims of one subject, with
 `version_id`, lineages) and the best **raw observations** or groups of them
-(with `observation_id`), ranked by Postgres full text. MemDerive showed that
-cards alone lose to raw retrieval and cards plus raw retrieval cut stale
-answers (ADR-0029), so recall always returns both.
+(with `observation_id`), ranked by BM25 (k1 1.5, b 0.75, as the E5
+baseline) over document texts supplied per term by the domain modules
+(`RECALL_TEXT`, otherwise the flattened values). `within=own` ranks over the
+whole own scope; `within=visible` reranks the best Postgres full-text
+candidates and subjects named in the question. MemDerive showed that cards
+alone lose to raw retrieval and cards plus raw retrieval cut stale answers
+(ADR-0029), so recall always returns both; on MemDerive, recall serves
+exactly the E5 hybrid context (ADR-0030).
 
 ### `answer`, `list_rules`, `wave_status`
 Decision by a named rule with alternatives (ADR-0018); the rules; whether a

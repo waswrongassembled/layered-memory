@@ -313,5 +313,110 @@
     "stale_belief_hit": 0.1002
    }
   }
+ },
+ "mcp_fts": {
+  "all": {
+   "queries": 1503,
+   "answer_ok": 0.4844,
+   "witnessed": 0.3014,
+   "evidence_precision": 0.5679,
+   "evidence_recall": 0.4485,
+   "witness_f1": 0.4301,
+   "stale_belief_hit": 0.1517
+  },
+  "dev": {
+   "queries": 440,
+   "answer_ok": 0.4818,
+   "witnessed": 0.3159,
+   "evidence_precision": 0.5925,
+   "evidence_recall": 0.4584,
+   "witness_f1": 0.4415,
+   "stale_belief_hit": 0.1455
+  },
+  "held_out": {
+   "queries": 1063,
+   "answer_ok": 0.4854,
+   "witnessed": 0.2954,
+   "evidence_precision": 0.5577,
+   "evidence_recall": 0.4444,
+   "witness_f1": 0.4254,
+   "stale_belief_hit": 0.1543
+  },
+  "by_family": {
+   "closure": {
+    "queries": 208,
+    "answer_ok": 0.3942,
+    "witnessed": 0.226,
+    "evidence_precision": 0.5746,
+    "evidence_recall": 0.4361,
+    "witness_f1": 0.3773,
+    "stale_belief_hit": 0.0385
+   },
+   "rules": {
+    "queries": 312,
+    "answer_ok": 0.5417,
+    "witnessed": 0.3205,
+    "evidence_precision": 0.5314,
+    "evidence_recall": 0.4296,
+    "witness_f1": 0.4196,
+    "stale_belief_hit": 0.2628
+   },
+   "semantic": {
+    "queries": 327,
+    "answer_ok": 0.5076,
+    "witnessed": 0.3884,
+    "evidence_precision": 0.6292,
+    "evidence_recall": 0.5248,
+    "witness_f1": 0.5278,
+    "stale_belief_hit": 0.104
+   },
+   "set_quant": {
+    "queries": 465,
+    "answer_ok": 0.3957,
+    "witnessed": 0.1914,
+    "evidence_precision": 0.5677,
+    "evidence_recall": 0.3651,
+    "witness_f1": 0.3735,
+    "stale_belief_hit": 0.1032
+   },
+   "temporal": {
+    "queries": 191,
+    "answer_ok": 0.6649,
+    "witnessed": 0.4712,
+    "evidence_precision": 0.5159,
+    "evidence_recall": 0.5654,
+    "witness_f1": 0.475,
+    "stale_belief_hit": 0.2932
+   }
+  },
+  "by_domain": {
+   "tripops": {
+    "queries": 561,
+    "answer_ok": 0.4011,
+    "witnessed": 0.246,
+    "evidence_precision": 0.545,
+    "evidence_recall": 0.4372,
+    "witness_f1": 0.4033,
+    "stale_belief_hit": 0.1444
+   },
+   "shopops": {
+    "queries": 473,
+    "answer_ok": 0.4461,
+    "witnessed": 0.2008,
+    "evidence_precision": 0.4621,
+    "evidence_recall": 0.2865,
+    "witness_f1": 0.2892,
+    "stale_belief_hit": 0.2051
+   },
+   "eduops": {
+    "queries": 469,
+    "answer_ok": 0.6226,
+    "witnessed": 0.4691,
+    "evidence_precision": 0.702,
+    "evidence_recall": 0.6255,
+    "witness_f1": 0.6043,
+    "stale_belief_hit": 0.1066
+   }
+  }
  }
 }

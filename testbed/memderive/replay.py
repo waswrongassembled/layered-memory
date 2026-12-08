@@ -88,15 +88,8 @@ def state_entries(conn, world):
             cards[subject.split("/", 1)[1].split("|", 1)[0]].append(v)
     out = []
     for key, values in sorted(cards.items()):
-        parts, ids, since = [], [], []
-        name = next((v["subject"] for v in values if v.get("subject")), key)
-        for v in sorted(values, key=lambda v: v["attribute"]):
-            text, vids = derive.render(v)
-            parts.append(text.split(" · ", 1)[1] if " · " in text else text)
-            ids += vids
-            since.append(v["since"])
-        out.append({"key": key, "name": name, "text": f"{name}: " + " | ".join(parts),
-                    "event_ids": list(dict.fromkeys(ids)), "timestamp": harness.iso(max(since))})
+        text, ids, since = derive.card_text(key, values)
+        out.append({"key": key, "text": text, "event_ids": ids, "timestamp": harness.iso(since)})
     return out
 
 

@@ -198,14 +198,37 @@ model, so the numbers are compared only within this run)
   Refresh tends upwards, not significant at n = 115.
 - Every world replayed loss-free and grounded; a rerun makes no model call.
 
+### Usable MCP server over one pool – done (M10)
+
+All three domains and the ten MemDerive worlds in one database `lm_pool`:
+world knowledge in `public`, each MemDerive world as the memory of its own
+agent project ([ADR-0030](docs/adr/0030-usable-mcp-server-pool.md)).
+Scope and actor come only from an access token (stored as SHA-256, with
+expiry and revocation; stdio or streamable HTTP with a bearer token).
+Models read with typed tools or `recall` (state cards plus raw
+observations, BM25) and write only proposals and contradictions with
+evidence.
+
+- **Acceptance**: ten questions per domain answered over MCP with
+  provenance down to the raw observations; a real but unsuitable paper is
+  rejected, a contradiction ends in review and changes nothing; a session
+  of one world sees nothing of another, not even by direct id; garbage,
+  expired and revoked tokens are refused. 1,063 replay steps loss-free.
+- **Load** at E3 size (1.3 M claim versions, 6.7 M edges): query plus
+  provenance 1–2 ms at the median, up to 3,400 reads/s from one client
+  process.
+- **E5 through the server**: `recall` serves byte-identical answer prompts
+  to the E5 hybrid context. A first version ranked with Postgres full text
+  and lost 7.6 points – BM25 is part of the design, not a detail.
+
 ## Status
 
-As of 2026-12-08: milestones M0–M9 done (core schema, Wikidata testbed,
+As of 2026-12-08: milestones M0–M10 done (core schema, Wikidata testbed,
 replay, MCP server with read sets, fault scenarios, value contracts,
 decision rules, gating, rollout, erasure, cascade ablation, security
 domain with bottleneck measurement, science domain with a model deriver
-and the lineage measurement E4, MemDerive benchmark with E5). Next: a
-usable MCP server across the three domains (M10). See [`docs/roadmap.md`](docs/roadmap.md).
+and the lineage measurement E4, MemDerive benchmark with E5, usable MCP
+server over one shared pool with token auth). See [`docs/roadmap.md`](docs/roadmap.md).
 
 **Does the cascade help answers?** (M6, [ADR-0021](docs/adr/0021-cascade-ablation-design.md),
 100 real changes, Haiku 5.5): if a derived claim is served without its
@@ -232,7 +255,8 @@ as **Assumption** in the text.
 | [`docs/open-questions.md`](docs/open-questions.md) | Open and decided questions |
 | `schema/` | Postgres DDL and functions (Postgres 16), one file per change |
 | `examples/` | Scenarios as SQL with assertions (= tests) |
-| `testbed/` | Wikidata testbed: fetch, load, derivers, worker, replay, MCP server; `security/`, `science/`, `memderive/` |
+| `testbed/` | Wikidata testbed: fetch, load, derivers, worker, replay; MCP server (`mcp_server.py`, `mcp_core.py`), review, pool; `security/`, `science/`, `memderive/` |
+| `scripts/` | Core test, access tokens (`issue_token.py`) |
 
 ## Quick start
 

@@ -21,11 +21,77 @@ list_affected_episodes.
 import datetime as _dt
 import decimal
 import json
+import math
+import re
+import sys
 import uuid
+from collections import Counter
 
 CURRENT = ("active", "contested")
 FTS = "jsonb_to_tsvector('english'::regconfig, {col}, '[\"string\",\"numeric\"]')"
-MAX_GROUP_OBSERVATIONS = 50
+MAX_GROUP_OBSERVATIONS = 200
+RECALL_CANDIDATES = 200  # within='visible': best full-text candidates (ts_rank_cd), reranked with BM25
+_TOKEN = re.compile(r"[a-z0-9]+")
+_RENDERERS = None
+
+
+def bm25_scores(documents, query, k1=1.5, b=0.75):
+    """BM25 as the E5 baseline (testbed/memderive/harness.py, DerivEval retrieval)."""
+    docs = [_TOKEN.findall(d.lower()) for d in documents]
+    if not docs:
+        return []
+    avg = sum(map(len, docs)) / len(docs)
+    df = Counter(t for d in docs for t in set(d))
+    idf = {t: math.log(1 + (len(docs) - f + 0.5) / (f + 0.5)) for t, f in df.items()}
+    q = _TOKEN.findall(query.lower())
+    out = []
+    for d in docs:
+        freq = Counter(d)
+        out.append(sum(idf.get(t, 0.0) * freq[t] * (k1 + 1) / (freq[t] + k1 * (1 - b + b * len(d) / max(avg, 1)))
+                       for t in q if freq.get(t)))
+    return out
+
+
+def recall_renderers():
+    """term -> text function from the domain modules (RECALL_TEXT), loaded once
+    through pool.py; the caller's modules of the same names stay in place."""
+    global _RENDERERS
+    if _RENDERERS is None:
+        saved = {n: sys.modules.get(n) for n in ("derive", "extract", "resolve", "harness", "derivers")}
+        try:
+            import pool
+        finally:
+            for n, m in saved.items():
+                if m is not None:
+                    sys.modules[n] = m
+        _RENDERERS = {}
+        for m in pool.MODULES.values():
+            _RENDERERS.update(getattr(m, "RECALL_TEXT", {}))
+    return _RENDERERS
+
+
+def _flat_text(values):
+    """Default document text: all string and number leaves of JSON values."""
+    out = []
+
+    def walk(v):
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, (str, int, float)) and not isinstance(v, bool):
+            out.append(str(v))
+    walk(values)
+    return " ".join(out)
+
+
+def _instant(ts):
+    if ts is None:
+        return None
+    d = _dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    return d if d.tzinfo else d.replace(tzinfo=_dt.timezone.utc)
 # domain 1 testbed project scope and agent (testbed/ontology.sql), used by acceptance scripts
 PROJECT_SCOPE = "00000000-0000-0000-0000-0000000000c3"
 AGENT_ACTOR = "00000000-0000-0000-0001-000000000002"
@@ -259,30 +325,52 @@ class Session:
         """Free-text recall for agent memory: the k_cards best state cards (all
         current claims of one subject, subject = text before the first '|')
         and the k_observations best raw observations (or groups of them by a
-        payload key, e.g. "session"), ranked by Postgres full text (English,
-        ts_rank_cd normalised by length). Everything carries its ids, so
-        citations are checked as with the typed tools. terms limits the cards
-        to these term ids (a trailing '%' matches a prefix)."""
+        payload key, e.g. "session"), ranked by BM25 (k1 1.5, b 0.75, tokens
+        [a-z0-9]+, as the E5 hybrid context). Document text per term from the
+        domain modules (RECALL_TEXT), else the flattened values. within='own'
+        ranks over the whole own scope (exact); within='visible' reranks the
+        RECALL_CANDIDATES best Postgres full-text candidates (ts_rank_cd), with
+        IDF over the candidates only.
+        Everything carries its ids, so citations are checked as with the typed
+        tools. terms limits the cards to these term ids ('%' for a prefix)."""
         args = {"q": question, "own": self.scope_id, "as_of": as_of, "until": observed_until,
-                "k_cards": k_cards, "k_obs": k_observations, "g": group_by,
-                "max_group": MAX_GROUP_OBSERVATIONS, "terms": list(terms) if terms else ["%"]}
+                "g": group_by, "n_cand": RECALL_CANDIDATES, "terms": list(terms) if terms else ["%"],
+                "words": re.findall(r"[^\s,;:!?()\"']+", question)}  # subjects named in the question
+        render = recall_renderers()
         tsq = """(select coalesce(string_agg(quote_literal(lexeme), ' | '), '')::tsquery
                     from unnest(to_tsvector('english', %(q)s)))"""
+        own = within == "own"
+        self._scope_filter(within, "c")  # validates within
         cards = []
         if k_cards > 0:
             knowledge = ("""cv.recorded_at <= %(as_of)s and (cv.superseded_at is null or cv.superseded_at > %(as_of)s)
                             and cv.status <> 'retracted'""" if as_of is not None
                          else "cv.status in ('active','contested')")
-            hits = self._read(f"""
-                with q as (select {tsq} as q)
-                select split_part(c.subject, '|', 1) as card,
-                       max(ts_rank_cd({FTS.format(col='cv.value')}, q.q, 1)) as rank
-                  from q, claims c join claim_versions cv on cv.claim_id = c.id
-                 where {FTS.format(col='cv.value')} @@ q.q and {knowledge}
-                   and {self._scope_filter(within, 'c')} and c.term_id like any(%(terms)s)
-                 group by 1 order by 2 desc, 1 limit %(k_cards)s""", args)
-            for h in hits:
-                rows = self._read(f"""
+            candidates = "" if own else f"""
+                and split_part(c.subject, '|', 1) in (
+                    select split_part(c.subject, '|', 1) from claims c join claim_versions cv on cv.claim_id = c.id,
+                           (select {tsq} as q) q
+                     where ({FTS.format(col='cv.value')} @@ q.q or split_part(c.subject, '|', 1) = any(%(words)s))
+                       and {knowledge} and c.term_id like any(%(terms)s)
+                     group by 1
+                     order by bool_or(split_part(c.subject, '|', 1) = any(%(words)s)) desc,
+                              max(ts_rank_cd({FTS.format(col='cv.value')}, q.q, 1)) desc, 1
+                     limit %(n_cand)s)"""
+            rows = self._read(f"""
+                select split_part(c.subject, '|', 1) as card, c.term_id as term, cv.value
+                  from claims c join claim_versions cv on cv.claim_id = c.id
+                 where {knowledge} and {self._scope_filter(within, 'c')} and c.term_id like any(%(terms)s)
+                       {candidates}
+                 order by 1, c.term_id, c.subject""", args)
+            by_card: dict = {}
+            for r in rows:
+                by_card.setdefault(r["card"], {}).setdefault(r["term"], []).append(r["value"])
+            keys = list(by_card)
+            texts = [" | ".join(render[t](k, vs) if t in render else f"{k}: {_flat_text(vs)}"
+                                for t, vs in by_card[k].items()) for k in keys]
+            scores = bm25_scores(texts, question)
+            for i in sorted((i for i in range(len(keys)) if scores[i] > 0), key=lambda i: (-scores[i], keys[i]))[:k_cards]:
+                detail = self._read(f"""
                     select c.id as claim_id, cv.id as version_id, c.term_id as term, c.subject, c.conditions,
                            cv.value, cv.status, cv.version, cv.recorded_at, cv.confidence_kind,
                            d.name || '@' || d.version as deriver
@@ -291,55 +379,66 @@ class Session:
                       join derivers d on d.id = dr.deriver_id
                      where split_part(c.subject, '|', 1) = %(card)s and {knowledge}
                        and {self._scope_filter(within, 'c')} and c.term_id like any(%(terms)s)
-                     order by c.term_id, c.subject""", {**args, "card": h["card"]})
-                self._add_lineages(rows)
-                cards.append({"card": h["card"], "rank": h["rank"], "claims": rows})
+                     order by c.term_id, c.subject""", {**args, "card": keys[i]})
+                self._add_lineages(detail)
+                cards.append({"card": keys[i], "rank": round(scores[i], 4), "claims": detail})
         observations = []
         if k_observations > 0:
-            obs_time = "(%(until)s::timestamptz is null or o.observed_at <= %(until)s::timestamptz)"
             base = f"""o.kind <> 'retraction' and observation_is_current(o.id)
                        and {self._scope_filter(within, 'o')}"""
+            cols = "o.id, o.term_id as term, o.observed_at, o.lineage_key as lineage, o.payload, o.scope_id"
             if group_by:
-                # Two steps: the groups with a hit first, then all their observations in one
-                # scan. A join on the hit groups was planned as a nested loop (the full-text
-                # estimate is 1 row) and rescanned the scope once per group (M10 load test).
-                hits = self._read(f"""
-                    with q as (select {tsq} as q)
-                    select distinct o.scope_id::text as scope_id, o.payload->>%(g)s as grp
-                      from q, observations o
-                     where {FTS.format(col='o.payload')} @@ q.q and o.payload ? %(g)s and {base}""", args)
-                args["hit_scopes"] = sorted({h["scope_id"] for h in hits})
-                args["hit_keys"] = [f"{h['scope_id']}|{h['grp']}" for h in hits]
-            if group_by and hits:
-                observations = self._read(f"""
-                    with q as (select {tsq} as q),
-                    doc as (select o.payload->>%(g)s as grp, o.scope_id, max(o.observed_at) as last_observed,
-                                   jsonb_agg(jsonb_build_object('id', o.id, 'term', o.term_id,
-                                             'observed_at', o.observed_at, 'lineage', o.lineage_key,
-                                             'payload', o.payload) order by o.observed_at, o.id) as items,
-                                   {FTS.format(col='jsonb_agg(o.payload)')} as tsv
-                              from observations o
-                             where o.scope_id = any(%(hit_scopes)s::uuid[])
-                               and o.scope_id::text || '|' || (o.payload->>%(g)s) = any(%(hit_keys)s)
-                               and {base}
-                             group by 1, 2)
-                    select grp as "group", last_observed, ts_rank_cd(tsv, q.q, 1) as rank,
-                           (select jsonb_agg(x) from (select x from jsonb_array_elements(items) x
-                                                       limit %(max_group)s) y) as observations
-                      from doc, q
-                     where (%(until)s::timestamptz is null or last_observed <= %(until)s::timestamptz)
-                     order by rank desc, last_observed desc limit %(k_obs)s""", args)
-            elif not group_by:
-                observations = self._read(f"""
-                    with q as (select {tsq} as q)
-                    select o.id, o.term_id as term, o.observed_at, o.lineage_key as lineage, o.payload,
-                           ts_rank_cd({FTS.format(col='o.payload')}, q.q, 1) as rank
-                      from q, observations o
-                     where {FTS.format(col='o.payload')} @@ q.q and {base} and {obs_time}
-                     order by rank desc, o.observed_at desc limit %(k_obs)s""", args)
+                candidates = "" if own else f"""
+                    and (o.scope_id, o.payload->>%(g)s) in (
+                        select o.scope_id, o.payload->>%(g)s from observations o, (select {tsq} as q) q
+                         where {FTS.format(col='o.payload')} @@ q.q and o.payload ? %(g)s and {base}
+                         group by 1, 2 order by max(ts_rank_cd({FTS.format(col='o.payload')}, q.q, 1)) desc, 2
+                         limit %(n_cand)s)"""
+                rows = self._read(f"""select {cols} from observations o
+                                       where o.payload ? %(g)s and {base} {candidates}
+                                       order by o.observed_at, o.id""", args)
+                groups: dict = {}
+                for r in rows:  # in order of each group's first observation
+                    groups.setdefault((str(r["scope_id"]), r["payload"].get(group_by)), []).append(r)
+                until = _instant(observed_until)
+                docs = [(k, g) for k, g in groups.items() if until is None or g[-1]["observed_at"] <= until]
+                texts = []
+                for (_, name), g in docs:
+                    term = g[0]["term"]
+                    texts.append(render[term](name, [r["payload"] for r in g])
+                                 if term in render and all(r["term"] == term for r in g)
+                                 else _flat_text([r["payload"] for r in g]))
+                scores = bm25_scores(texts, question)
+                for i in sorted((i for i in range(len(docs)) if scores[i] > 0),
+                                key=lambda i: (-scores[i], i))[:k_observations]:
+                    (_, name), g = docs[i]
+                    observations.append({
+                        "group": name, "last_observed": g[-1]["observed_at"], "rank": round(scores[i], 4),
+                        "observations": [{"id": r["id"], "term": r["term"], "observed_at": r["observed_at"],
+                                          "lineage": r["lineage"], "payload": r["payload"]}
+                                         for r in g[:MAX_GROUP_OBSERVATIONS]]})
+            else:
+                obs_time = "(%(until)s::timestamptz is null or o.observed_at <= %(until)s::timestamptz)"
+                candidates = "" if own else f"""
+                    and o.id in (select o.id from observations o, (select {tsq} as q) q
+                                  where {FTS.format(col='o.payload')} @@ q.q and {base}
+                                  order by ts_rank_cd({FTS.format(col='o.payload')}, q.q, 1) desc, o.id
+                                  limit %(n_cand)s)"""
+                rows = self._read(f"""select {cols} from observations o
+                                       where {base} and {obs_time} {candidates}
+                                       order by o.observed_at, o.id""", args)
+                texts = [render[r["term"]](str(r["id"]), [r["payload"]]) if r["term"] in render
+                         else _flat_text([r["payload"]]) for r in rows]
+                scores = bm25_scores(texts, question)
+                for i in sorted((i for i in range(len(rows)) if scores[i] > 0),
+                                key=lambda i: (-scores[i], i))[:k_observations]:
+                    r = rows[i]
+                    observations.append({"id": r["id"], "term": r["term"], "observed_at": r["observed_at"],
+                                         "lineage": r["lineage"], "payload": r["payload"],
+                                         "rank": round(scores[i], 4)})
         self._log_reads(r["version_id"] for c in cards for r in c["claims"])
         return to_json({"question": question, "cards": cards, "observations": observations,
-                        "ranking": "postgres_fts_english_ts_rank_cd"})
+                        "ranking": "bm25_k1_1.5_b_0.75" + ("" if own else f"_over_top_{RECALL_CANDIDATES}_fts_candidates")})
 
     # -- live layer (weakness 7) ---------------------------------------------------
     def list_rules(self):

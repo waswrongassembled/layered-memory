@@ -290,3 +290,18 @@
     are spent; any further tuning needs a new split or benchmark version,
     and a second answer model would show whether the effect depends on
     Haiku.
+30. **Limits of the M10 server (2026-12-08, ADR-0030):**
+    - `recall` loads and ranks the whole own scope per call (exact BM25,
+      18 ms for ~470 events); for agent memories of 10^5 observations it
+      needs BM25 statistics in Postgres. Over visible scopes it reranks
+      200 full-text candidates, so IDF is approximate and a document
+      outside the candidates is never found.
+    - BM25 runs in the server's Python process: one process saturates
+      at a few hundred reads/s (load test, 16 threads).
+    - Only `finding.target` has a rule checker; proposals and
+      contradictions for other terms with `evidence_check` always go to
+      human review. Review items have no MCP tool for the reviewer.
+    - A derivation whose inputs come from several scopes not on one path
+      fails instead of being split; derivers run per job scope.
+    - The E5 transfer holds by construction (identical prompts) with one
+      answer model; the open points of #29 remain.

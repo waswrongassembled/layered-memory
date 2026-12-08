@@ -129,6 +129,27 @@ def render(value):
     return text, ids
 
 
+def card_text(key, values):
+    """E5 subject card of all md.state values of one subject: text, event ids
+    and the latest 'since' (replay.state_entries, adapter.mcp_items, recall)."""
+    parts, ids, since = [], [], []
+    name = next((v["subject"] for v in values if v.get("subject")), key)
+    for v in sorted(values, key=lambda v: v["attribute"]):
+        text, vids = render(v)
+        parts.append(text.split(" · ", 1)[1] if " · " in text else text)
+        ids += vids
+        since.append(v["since"])
+    return f"{name}: " + " | ".join(parts), list(dict.fromkeys(ids)), max(since)
+
+
+# Document text for MCP recall (mcp_core, ADR-0030): the same text the E5
+# hybrid context ranks with BM25, so recall serves that context.
+RECALL_TEXT = {
+    "md.state": lambda card, values: card_text(card.split("/", 1)[-1], values)[0],
+    "md.event": lambda group, payloads: harness.session_document(group, [p["raw"] for p in payloads]),
+}
+
+
 # ---------------------------------------------------------------------------
 # database access
 # ---------------------------------------------------------------------------
