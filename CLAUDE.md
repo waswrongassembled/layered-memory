@@ -90,6 +90,11 @@ Roadmap: `docs/roadmap.md`.
 - Dates in documents as ISO (2026-12-01).
 - Privacy: no personal data in the `public` scope, logs or embeddings; when
   fetching external data, fetch only what is needed.
+- The repository is public. Every push runs `scripts/pre-push.sh` (install
+  with `make hooks`): gitleaks plus a check against local secret values,
+  project names/paths from `projects.json` and
+  `~/.config/layered-memory/forbidden.txt`. Never commit client names,
+  tokens, or content about other internal products.
 - Be polite to external APIs: User-Agent with contact, rate limit, cache.
 - Measure run times only without parallel load on the same Postgres
   instance.
@@ -116,6 +121,7 @@ export LM_DATA_DIR=~/layered-memory-data     # data outside the iCloud folder
 LM_OFFLINE=1 ~/.venvs/layered-memory/bin/python testbed/fetch.py stream  # cache only
 
 make test          # core test (scripts/test.sh) + Python unit tests
+make hooks         # pre-push secret scan (needs: brew install gitleaks)
 make testbed-l0    # new DB lm_testbed: schema, testbed/ontology.sql, stream → L0
 make testbed-worker # run derivers until nothing is open
 make testbed-crash # crash test (M2 acceptance)

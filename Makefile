@@ -7,9 +7,14 @@ MEMDERIVE_DB ?= lm_memderive
 POOL_DB ?= lm_pool
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay deps-fetch deps-version-check deps-db test-deps
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay deps-fetch deps-version-check deps-db test-deps hooks
 
 test: test-sql test-py test-security test-science test-memderive test-deps
+
+# pre-push secret scan for this public repository (needs gitleaks)
+hooks:
+	ln -sf ../../scripts/pre-push.sh .git/hooks/pre-push
+	@echo "pre-push hook installed"
 
 test-sql:
 	./scripts/test.sh lm_test > /dev/null

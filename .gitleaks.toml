@@ -1,0 +1,14 @@
+# Secret scan before every push (scripts/pre-push.sh). Extends the default
+# gitleaks rules with the token formats this project issues or uses.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "layered-memory-access-token"
+description = "MCP access token (scripts/issue_token.py)"
+regex = '''\blm_[0-9a-f]{64}\b'''
+
+[[rules]]
+id = "notion-integration-token"
+description = "Notion integration token"
+regex = '''\bntn_[A-Za-z0-9]{40,}\b'''
