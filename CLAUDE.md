@@ -82,7 +82,9 @@ Roadmap: `docs/roadmap.md`.
   `docs/open-questions.md`; don't decide silently.
 - Small commits with a working state. `scripts/test.sh` (core test, no
   network) and `make test` (Python tests) must be green after every commit.
-  Push to `origin/main` after each completed milestone.
+  Push to `origin/main` after each completed milestone. GitHub Actions
+  (`.github/workflows/ci.yml`) runs both plus a gitleaks scan on every push
+  and pull request; "green" means CI green. Fix or report a red run at once.
 - Language: all documents, code, identifiers, comments and commit messages
   in English (decided 2026-12-01). Older German code comments and SQL
   messages are translated when a file is touched. Conversation with the
