@@ -152,6 +152,7 @@ make deps-fetch      # M11: OSV exports Packagist + npm (conditional GET), Frien
 make deps-version-check # M11: Composer/npm version order + OSV/FriendsOfPHP ranges vs. composer and node-semver
 make deps-db         # M11: new DB lm_deps (schema + deps ontology)
 make test-deps       # M11: smoke test, synthetic data + temporary git repos (part of make test)
+make test-docs       # prototype: documents from scanned pages, synthetic batch (part of make test)
 ~/.venvs/layered-memory/bin/python testbed/deps/cycle.py --db dbname=lm_pool [--config F]  # one operating cycle
 ~/.venvs/layered-memory/bin/python testbed/deps/audit_compare.py --db dbname=lm_deps --config F  # vs composer/npm audit
 ~/.venvs/layered-memory/bin/python testbed/deps/launchd.py --db dbname=lm_pool --hours 6 [--install]  # schedule
@@ -191,6 +192,7 @@ order. New schema files and examples are tested automatically.
 | `testbed/review.py`, `testbed/pool.py` | Review pipeline for proposals (rule checkers); derivers of all domains for the pool worker |
 | `scripts/issue_token.py` | Issue, list, revoke access tokens |
 | `testbed/deps/` | M11 dependency security (Composer + npm): OSV + FriendsOfPHP advisories, version order, lockfiles, exposure, cycle, launchd (ADR-0031) |
+| `testbed/docs/` | Prototype: pages as immutable L0, documents as a correctable grouping, corrections, undo, two-phase page deletion (ADR-0032) |
 | `docs/img/<testbed>/` | Screenshots of the view per testbed |
 | `docs/testbed-plan.md` | Testbeds, weaknesses, bottleneck measurement |
 | `docs/open-questions.md` | Open decisions |

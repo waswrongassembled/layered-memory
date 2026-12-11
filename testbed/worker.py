@@ -38,13 +38,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import derivers as dv  # noqa: E402
 
-DOMAINS = {"wikidata": "derivers", "security": "derive", "deps": "derive", "pool": "pool"}
+DOMAINS = {"wikidata": "derivers", "security": "derive", "deps": "derive", "docs": "derive", "pool": "pool"}
 
 
 def domain_module(name):
     """Deriver module of a test domain (same interface, see derivers.py);
     "pool" combines all domains for the shared database (ADR-0030)."""
-    if name in ("security", "deps"):
+    if name in ("security", "deps", "docs"):
         sys.path.insert(0, str(Path(__file__).resolve().parent / name))
     return importlib.import_module(DOMAINS[name])
 
