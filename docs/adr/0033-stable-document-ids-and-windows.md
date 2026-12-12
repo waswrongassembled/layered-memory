@@ -36,9 +36,14 @@ change; whether that carries 6,000–10,000 pages was not measured.
    region ID of a page that may be erased later.
 5. **Lineage rows hold identifiers only** (stable ID, grouping version,
    region IDs = batch + position + region), no page content: the same
-   class of data as `claim_inputs` edges, which a purge also keeps. A
-   purge leaves the lineage untouched (tested). Row-level security as for
-   claims; the view is `security_invoker`.
+   class of data as `claim_inputs` edges and `claims.subject`, which a
+   purge also keeps. A purge leaves the lineage untouched (tested).
+   Row-level security as for claims; the view is `security_invoker`.
+   This holds only while batch IDs and region IDs are content-free
+   (generated batch ID, position, region number). If a product's batch ID
+   could carry personal data (a file name, a person's name), the lineage
+   must be pseudonymised in phase 2 of the deletion, like older grouping
+   versions are (open question #32).
 6. **Windows for large batches.** The intake may cut a batch into windows
    (`assign_windows`): a new window at the first safe cut once the window
    has at least N pages. A safe cut is a page that certainly starts a

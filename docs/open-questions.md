@@ -331,3 +331,8 @@
       reference a set of inputs instead of one edge per input.
     - The safe-cut rule for windows uses local signals only; its quality on
       real scans is unknown.
+    - `doc_lineage` keeps region IDs and subjects after a purge, which is
+      fine only for content-free IDs (batch + position). With batch IDs
+      that can carry personal data, purge_erasure must also pseudonymise
+      the lineage rows of the affected subject (a controlled exception to
+      the append-only trigger).
