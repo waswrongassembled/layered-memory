@@ -323,16 +323,13 @@
       `cycles.jsonl`, nobody is told.
     - Review items still have no MCP tool for the reviewer (#30).
 32. **Document prototype open points (2026-12-12, ADR-0033):**
-    - Corrections across a window boundary are ignored; a late page goes
-      into the last window and cannot be moved into an earlier one. Option:
-      a superseding page observation with the other window.
-    - Whole-batch writes are dominated by input edges (10,000 per version,
-      each through the edge-scope trigger). A claim over many inputs could
-      reference a set of inputs instead of one edge per input.
-    - The safe-cut rule for windows uses local signals only; its quality on
-      real scans is unknown.
-    - `doc_lineage` keeps region IDs and subjects after a purge, which is
-      fine only for content-free IDs (batch + position). With batch IDs
-      that can carry personal data, purge_erasure must also pseudonymise
-      the lineage rows of the affected subject (a controlled exception to
-      the append-only trigger).
+    → **Decided 2026-12-12 (user):**
+    - Batch IDs are always generated, never derived from file or person
+      names; `doc_lineage` therefore keeps identifiers after a purge.
+    - Pages can move into an earlier window (superseding page observation
+      with another window); built, ADR-0033 decision 8.
+    - The safe-cut rule is to be checked against signals of real scans
+      (page number, reference, layout only, no content), supplied in
+      pseudonymised form by the product team. Open until the data arrives.
+    - Input sets instead of one edge per input for claims with many inputs:
+      wanted, later, as its own milestone with a measurement.

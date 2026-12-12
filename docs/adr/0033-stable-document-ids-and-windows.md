@@ -39,11 +39,10 @@ change; whether that carries 6,000–10,000 pages was not measured.
    class of data as `claim_inputs` edges and `claims.subject`, which a
    purge also keeps. A purge leaves the lineage untouched (tested).
    Row-level security as for claims; the view is `security_invoker`.
-   This holds only while batch IDs and region IDs are content-free
-   (generated batch ID, position, region number). If a product's batch ID
-   could carry personal data (a file name, a person's name), the lineage
-   must be pseudonymised in phase 2 of the deletion, like older grouping
-   versions are (open question #32).
+   This holds only while batch IDs and region IDs are content-free.
+   **Decided 2026-12-12 (user):** batch IDs are always generated (UUID or
+   sequence), never derived from a file name or a person's name; under
+   that rule the lineage needs no pseudonymisation on purge.
 6. **Windows for large batches.** The intake may cut a batch into windows
    (`assign_windows`): a new window at the first safe cut once the window
    has at least N pages. A safe cut is a page that certainly starts a
@@ -53,6 +52,13 @@ change; whether that carries 6,000–10,000 pages was not measured.
    window; the grouping subject is `<batch>@<window>`; each window is
    grouped and has its lineage on its own. Without a window field nothing
    changes.
+8. **Moving a page into another window** (decided 2026-12-12, user): the
+   intake writes a superseding page observation that differs only in
+   `window` (same data key, so a deletion still covers both). The grouping
+   deriver targets the window of the new and of the superseded page, so
+   both are regrouped; a move correction in the target window then puts
+   the page into place. Tested in the smoke test (step 6: a late page of a
+   letter in the first window).
 7. **Core fix found by the measurement (`schema/032`).**
    `record_claim_version` and `retract_claim` compared
    `input_fingerprint = input_fingerprint(p_inputs)`; with a sequential
@@ -87,10 +93,9 @@ itself is 45 ms in memory for 10,000 pages.
   values and 10 M edges for one batch.
 - A correction that crosses a window boundary (join at the first region of
   a window, a move into another window) is ignored by the grouping and
-  listed as `ignored_corrections`. A late page always goes into the last
-  window; if it belongs to a document in an earlier window it cannot be
-  moved there yet. Option: a superseding page observation with the other
-  window (same page, same data key). Open question #32.
+  listed as `ignored_corrections`; the page has to be moved into the
+  target window first (decision 8). A late page goes into the last window
+  at intake.
 - The safe-cut rule is a heuristic on local signals; a document without
   page numbers or references that starts right after a window reached N
   pages is not cut, so windows grow until the next safe page.

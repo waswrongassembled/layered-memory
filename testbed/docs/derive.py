@@ -28,7 +28,10 @@ Windows (ADR-0033): a large batch can be cut into windows at intake. A page
 then carries "window"; the grouping subject is "<batch>@<window>" and each
 window is grouped on its own. The intake cuts only at safe boundaries
 (safe_cut), so no document spans two windows unless a human correction
-crosses a boundary; such a correction is ignored and reported.
+crosses a boundary; such a correction is ignored and reported. A page is
+moved into another window by a superseding page observation that differs
+only in "window" (same data key); both windows are then regrouped, and a
+move correction in the target window puts the page into place.
 """
 
 from __future__ import annotations
@@ -304,8 +307,10 @@ class Grouping(Deriver):
         if row is None:
             return []
         _, payload, prev = row
-        p = payload or prev or {}
-        return [target("doc.grouping", subject_of(p))] if p.get("batch") else []
+        # a page moved into another window (a superseding page observation
+        # with a different "window") changes both groupings
+        subjects = {subject_of(p) for p in (payload, prev) if p and p.get("batch")}
+        return [target("doc.grouping", s) for s in sorted(subjects)]
 
     def gather(self, conn, tgt):
         return current_of(conn, "doc.page", tgt.subject), current_of(conn, "doc.correction", tgt.subject)

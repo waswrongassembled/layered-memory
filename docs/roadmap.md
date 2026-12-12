@@ -269,6 +269,19 @@ Acceptance:
   claim, false alarms and misses against the audits per cycle, correct
   retraction of withdrawn advisories. Open (needs the project list).
 
+### M12 – Input sets for claims with many inputs (planned, later)
+
+Decided 2026-12-12 (open question #32): a claim over thousands of inputs
+(a document grouping of a whole batch) writes one edge per input and
+version; at 10,000 pages that is the main cost of a change (ADR-0033).
+Content: an input set referenced by the claim version instead of one edge
+per input, with invalidation, provenance and purge unchanged in behaviour.
+
+Acceptance:
+- Same results as today on all test domains (`make test`).
+- Measured with `make docs-bench`: edges and time per change of the whole
+  batch against the current state.
+
 ## Decisions that must be made before or during M0/M1
 
 As of 2026-12-01: 1, 2, 4, 5 decided (see column), 3 and 6 open.

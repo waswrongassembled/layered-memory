@@ -16,6 +16,12 @@ Steps, each followed by the worker until idle:
      letter A now misses page 1, keeps its ID by the overlap rule), purge
      refused before the regrouping, allowed after it; older groupings that
      read page 1 lose their content
+  6. a second batch cut into two windows (ADR-0033): the missing page of a
+     letter in the first window arrives late and lands in the last window;
+     the intake moves it into the first window (superseding page
+     observation, same data key), the reviewer moves it into place -> the
+     letter is complete, the last window no longer holds the page, the
+     lineage retires the late page's document there
 Every step: the claim equals a recomputation from current L0 (loss-free),
 every region is in exactly one document or hidden, every input is current.
 After every worker run the lineage table (ADR-0033) is brought up to date:
@@ -83,13 +89,22 @@ class Batch:
             cur.execute("insert into data_keys (scope_id, key_ref) values (%s, %s) returning id::text",
                         (PROJECT, f"keystore:page:{p['entity']}"))
             key = cur.fetchone()[0]
-        self.page_key[p["position"]] = key
-        self.page_obs[p["position"]] = self._insert("source", "doc.page", p, INTAKE, "scanner", key)
+        k = p["position"] if p["batch"] == sc.BATCH else p["entity"]
+        self.page_key[k] = key
+        self.page_obs[k] = self._insert("source", "doc.page", p, INTAKE, "scanner", key)
 
-    def correct(self, op, region, after=None):
-        payload = {"entity": f"{sc.BATCH}/c{self.n + 1}", "batch": sc.BATCH, "op": op, "region": region}
+    def move_to_window(self, p, window):
+        """Intake: the same page in another window (supersedes, same data key)."""
+        k = p["entity"]
+        self.page_obs[k] = self._insert("source", "doc.page", {**p, "window": window}, INTAKE, "scanner",
+                                        self.page_key[k], supersedes=self.page_obs[k])
+
+    def correct(self, op, region, after=None, batch=sc.BATCH, window=None):
+        payload = {"entity": f"{batch}/c{self.n + 1}", "batch": batch, "op": op, "region": region}
         if after:
             payload["after"] = after
+        if window:
+            payload["window"] = window
         return self._insert("human_judgement", "doc.correction", payload, REVIEWER, "reviewer")
 
     def undo(self, correction_id):
@@ -117,6 +132,15 @@ def grouping(conn):
         rows = cur.fetchall()
     assert len(rows) == 1, rows
     return rows[0]
+
+
+def windows(conn, batch):
+    """{subject: {anchor id: document}} of the active groupings of a batch."""
+    with conn.cursor() as cur:
+        cur.execute("""select c.subject, cv.value from claims c join claim_versions cv on cv.claim_id = c.id
+                        where c.term_id = 'doc.grouping' and c.subject like %s and cv.status = 'active'""",
+                    (f"{batch}@%",))
+        return {subj: {d["id"]: d for d in v["documents"]} for subj, v in cur.fetchall()}
 
 
 def check(conn, step):
@@ -254,6 +278,35 @@ def main():
             except psycopg.errors.RaiseException:
                 pass
         assert total > 0 and other == 0 and own == len(ids5), (total, other, own)
+        # 6. a late page moved into an earlier window
+        b2 = "batch-2"
+        pages2 = derive.assign_windows(sc.big_batch(34, batch=b2), 17)
+        assert sorted({p["window"] for p in pages2}) == ["w0000", "w0001"]
+        first, last = pages2[0]["window"], pages2[-1]["window"]
+        for p in pages2:
+            b.add_page(p)
+        late = {**sc.page(35, sc.region("letter-b", page_no=2, page_total=3), batch=b2), "window": last}
+        b.add_page(late)
+        work(conn)
+        r35, r6, r7, r8 = (sc.rid(n, batch=b2) for n in (35, 6, 7, 8))
+        w = windows(conn, b2)
+        assert w[f"{b2}@{last}"][f"doc:{r35}"]["status"] == "review"
+        assert w[f"{b2}@{first}"][f"doc:{r6}"]["issues"] == ["missing page 2 of 3"]
+        b.move_to_window(late, first)
+        b.correct("move", r35, r6, batch=b2, window=first)
+        work(conn)
+        w = windows(conn, b2)
+        letter = w[f"{b2}@{first}"][f"doc:{r6}"]
+        assert letter["regions"] == [r6, r35, r7, r8] and letter["status"] == "auto", letter
+        assert r35 not in json.dumps(w[f"{b2}@{last}"]), "page still in the last window"
+        with conn.cursor() as cur:
+            cur.execute("""select event from doc_lineage where subject = %s and %s = any(regions)""",
+                        (f"{b2}@{last}", r35))
+            assert [e for (e,) in cur.fetchall()] == ["new"]
+            cur.execute("select count(*) from doc_lineage_current where subject = %s and %s = any(regions)",
+                        (f"{b2}@{last}", r35))
+            assert cur.fetchone()[0] == 0, "late page document not retired in the last window"
+
         print(json.dumps({"documents": len(docs), "review": sorted(d for d, x in docs.items() if x["status"] == "review"),
                           "purged_versions": purged, "lineage_rows": total}))
     finally:
