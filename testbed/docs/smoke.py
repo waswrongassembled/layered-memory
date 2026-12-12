@@ -18,6 +18,10 @@ Steps, each followed by the worker until idle:
      read page 1 lose their content
 Every step: the claim equals a recomputation from current L0 (loss-free),
 every region is in exactly one document or hidden, every input is current.
+After every worker run the lineage table (ADR-0033) is brought up to date:
+each document has one stable ID; the undo in step 3 restores the IDs of
+step 2; letter A keeps its stable ID when its first page is deleted in step
+5; another scope sees no lineage rows.
 
 Creates and drops the database lm_docs_smoke.
 """
@@ -36,6 +40,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import derive  # noqa: E402
+import lineage  # noqa: E402
 import scenario as sc  # noqa: E402
 from derivers import SCOPE_PUBLIC  # noqa: E402
 
@@ -91,8 +96,17 @@ class Batch:
         return self._insert("retraction", "doc.correction", None, REVIEWER, "reviewer", supersedes=correction_id)
 
 
-def work():
+def work(conn):
     run(PY, str(HERE.parent / "worker.py"), "--db", f"dbname={DB}", "--domain", "docs", "--until-idle")
+    lineage.catch_up(conn)
+
+
+def stable(conn, value):
+    """{anchor id: stable id}; every document has exactly one live stable ID."""
+    ids = lineage.ids_for(conn, PROJECT, sc.BATCH, value["documents"])
+    assert None not in ids.values() and len(set(ids.values())) == len(ids), ids
+    assert len(lineage.live(conn, PROJECT, sc.BATCH)) == len(ids)
+    return ids
 
 
 def grouping(conn):
@@ -129,7 +143,7 @@ def main():
     import psycopg
     conn = None
     try:
-        for f in sorted((REPO / "schema").glob("*.sql")) + [HERE / "ontology.sql"]:
+        for f in sorted((REPO / "schema").glob("*.sql")) + [HERE / "ontology.sql", HERE / "lineage.sql"]:
             run("psql", "-q", "-v", "ON_ERROR_STOP=1", "-d", DB, "-f", str(f))
         conn = psycopg.connect(f"dbname={DB}", autocommit=True)
         with conn.cursor() as cur:
@@ -142,7 +156,7 @@ def main():
         # 1. intake
         for p in sc.pages():
             b.add_page(p)
-        work()
+        work(conn)
         docs, value = check(conn, 1)
         assert len(docs) == 9, sorted(docs)
         assert docs[doc_id(1)]["status"] == "review" and docs[doc_id(1)]["recurring"] == [rid(2), rid(4)]
@@ -151,45 +165,50 @@ def main():
         assert {docs[doc_id(13)]["status"], docs[doc_id(14)]["status"]} == {"auto"}
         assert value["hidden"] == [rid(15)]
         step1 = value
+        ids1 = stable(conn, value)
 
         # 2. reviewer fixes the uncertain documents
         b.correct("join", rid(5))
         b.correct("join", rid(11))
         b.correct("join", rid(12))
         b.correct("move", rid(16), rid(17))
-        work()
+        work(conn)
         docs, value = check(conn, 2)
         for d in (doc_id(1), doc_id(10), doc_id(16)):
             assert docs[d]["status"] == "auto", docs[d]
         assert docs[doc_id(16)]["regions"] == [rid(17), rid(16)]
         assert docs[doc_id(6)]["status"] == "review", "missing page must never become auto"
         step2 = value
+        ids2 = stable(conn, value)
+        assert ids2[doc_id(1)] == ids1[doc_id(1)] and ids2[doc_id(10)] == ids1[doc_id(10)]
 
         # 3. split and merge, then undo both
         split = b.correct("split_before", rid(12))
         merge = b.correct("join", rid(9, "r2"))
-        work()
+        work(conn)
         docs, _ = check(conn, 3)
         assert docs[doc_id(10)]["regions"] == [rid(10), rid(11)] and docs[doc_id(12)]["regions"] == [rid(12)]
         assert docs[doc_id(9, "r1")]["regions"] == [rid(9, "r1"), rid(9, "r2")]
         b.undo(split)
         b.undo(merge)
-        work()
+        work(conn)
         _, value = check(conn, 3)
         assert value == step2, "undo did not restore the grouping"
         assert value != step1
+        assert stable(conn, value) == ids2, "undo did not restore the stable IDs"
 
         # 4. the missing page arrives late
         b.add_page(sc.late_page())
-        work()
+        work(conn)
         docs, _ = check(conn, 4)
         assert docs[doc_id(18)]["status"] == "review", docs[doc_id(18)]
         b.correct("move", rid(18), rid(6))
-        work()
+        work(conn)
         docs, value = check(conn, 4)
         assert docs[doc_id(6)]["regions"] == [rid(6), rid(18), rid(7), rid(8)], docs[doc_id(6)]
         assert docs[doc_id(6)]["issues"] == [] and docs[doc_id(6)]["status"] == "auto"
         before_delete = value
+        ids4 = stable(conn, value)
 
         # 5. delete page 1: retract, regroup, then purge
         with conn.cursor() as cur:
@@ -200,13 +219,15 @@ def main():
                 raise AssertionError("purge before the regrouping")
             except psycopg.errors.RaiseException:
                 pass
-        work()
+        work(conn)
         docs, value = check(conn, 5)
         a = docs[doc_id(3)]
         assert a["issues"] == ["missing page 1 of 2"] and a["status"] == "review", a
         assert rid(1) not in json.dumps(value)
         ids = derive.stable_ids(before_delete["documents"], value["documents"])
         assert ids[doc_id(3)]["id"] == doc_id(1), ids[doc_id(3)]
+        ids5 = stable(conn, value)
+        assert ids5[doc_id(3)] == ids4[doc_id(1)], "letter A lost its stable ID"
         with conn.cursor() as cur:
             cur.execute("select purge_erasure(%s)", (request,))
             purged = cur.fetchone()[0]
@@ -215,8 +236,26 @@ def main():
             left = cur.fetchone()[0]
         assert purged > 0 and left == 0, (purged, left)
         assert grouping(conn)[0] == value, "purge touched the current grouping"
+        assert stable(conn, value) == ids5, "purge touched the lineage"
+        with conn.cursor() as cur:
+            cur.execute("select count(*) from doc_lineage")
+            total = cur.fetchone()[0]
+            cur.execute("set role lm_reader")
+            cur.execute("select set_config('app.scope', %s, false)", (ORG,))
+            cur.execute("select count(*) from doc_lineage")
+            other = cur.fetchone()[0]
+            cur.execute("select set_config('app.scope', %s, false)", (PROJECT,))
+            cur.execute("select count(*) from doc_lineage_current")
+            own = cur.fetchone()[0]
+            cur.execute("reset role")
+            try:
+                cur.execute("update doc_lineage set event = 'retired'")
+                raise AssertionError("lineage is not append-only")
+            except psycopg.errors.RaiseException:
+                pass
+        assert total > 0 and other == 0 and own == len(ids5), (total, other, own)
         print(json.dumps({"documents": len(docs), "review": sorted(d for d, x in docs.items() if x["status"] == "review"),
-                          "purged_versions": purged}))
+                          "purged_versions": purged, "lineage_rows": total}))
     finally:
         if conn is not None:
             conn.close()

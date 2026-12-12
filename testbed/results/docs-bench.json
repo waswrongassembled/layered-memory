@@ -1,0 +1,224 @@
+{
+  "pages": 10000,
+  "window": 200,
+  "changes": 40,
+  "seed": 1,
+  "compute_only_whole_batch_ms": 45.0,
+  "modes": {
+    "whole": {
+      "intake": {
+        "insert_ms": 2183.4,
+        "worker_ms": 9304.2,
+        "lineage_ms": 150.8,
+        "jobs": 10000,
+        "written": 1,
+        "lineage_rows": 5293,
+        "versions": 1,
+        "value_bytes": 1131733,
+        "edges": 10000,
+        "groupings": 1,
+        "analyze_ms": 426.7
+      },
+      "derive_only": {
+        "subject_pages": 10000,
+        "median_ms": 170.9
+      },
+      "per_change": {
+        "join": {
+          "n": 10,
+          "worker_ms_median": 1625.25,
+          "lineage_ms_median": 77.9,
+          "total_ms_median": 1706.25,
+          "total_ms_max": 2523.7999999999997,
+          "value_bytes_median": 1131840.5,
+          "edges_median": 10012.0,
+          "lineage_rows_median": 0.0,
+          "total_ms_each": [
+            1547.1,
+            1824.1,
+            2523.8,
+            1552.5,
+            1729.9,
+            1660.9,
+            1557.1,
+            1832.3,
+            1682.6,
+            1769.0
+          ]
+        },
+        "move": {
+          "n": 10,
+          "worker_ms_median": 1760.05,
+          "lineage_ms_median": 74.1,
+          "total_ms_median": 1841.45,
+          "total_ms_max": 3273.0,
+          "value_bytes_median": 1131669.5,
+          "edges_median": 10013.0,
+          "lineage_rows_median": 2.0,
+          "total_ms_each": [
+            1558.6,
+            1846.0,
+            1853.0,
+            2262.3,
+            1971.5,
+            1774.6,
+            1552.0,
+            1605.5,
+            3273.0,
+            1836.9
+          ]
+        },
+        "undo": {
+          "n": 7,
+          "worker_ms_median": 1866.7,
+          "lineage_ms_median": 57.3,
+          "total_ms_median": 1918.9,
+          "total_ms_max": 2974.4,
+          "value_bytes_median": 1131769,
+          "edges_median": 10013,
+          "lineage_rows_median": 2,
+          "total_ms_each": [
+            1694.3,
+            2053.9,
+            2060.1,
+            2974.4,
+            1843.3,
+            1918.9,
+            1835.5
+          ]
+        },
+        "late": {
+          "n": 10,
+          "worker_ms_median": 1660.85,
+          "lineage_ms_median": 74.75,
+          "total_ms_median": 1729.3000000000002,
+          "total_ms_max": 2628.0,
+          "value_bytes_median": 1131862.0,
+          "edges_median": 10013.0,
+          "lineage_rows_median": 1.0,
+          "total_ms_each": [
+            2000.4,
+            2628.0,
+            1942.8,
+            1658.2,
+            1598.3,
+            2245.2,
+            1624.5,
+            1750.8,
+            1583.2,
+            1707.8
+          ]
+        }
+      },
+      "documents": 5293
+    },
+    "window": {
+      "intake": {
+        "insert_ms": 2159.7,
+        "worker_ms": 5051.5,
+        "lineage_ms": 204.1,
+        "jobs": 10000,
+        "written": 50,
+        "lineage_rows": 5293,
+        "versions": 50,
+        "value_bytes": 1137964,
+        "edges": 10000,
+        "groupings": 50,
+        "analyze_ms": 413.1
+      },
+      "derive_only": {
+        "subject_pages": 204,
+        "median_ms": 11.1
+      },
+      "per_change": {
+        "join": {
+          "n": 10,
+          "worker_ms_median": 47.5,
+          "lineage_ms_median": 2.5,
+          "total_ms_median": 49.8,
+          "total_ms_max": 70.6,
+          "value_bytes_median": 23249.0,
+          "edges_median": 205.0,
+          "lineage_rows_median": 0.0,
+          "total_ms_each": [
+            62.7,
+            48.2,
+            46.4,
+            54.8,
+            47.9,
+            49.1,
+            49.5,
+            68.9,
+            70.6,
+            50.1
+          ]
+        },
+        "move": {
+          "n": 10,
+          "worker_ms_median": 49.0,
+          "lineage_ms_median": 3.05,
+          "total_ms_median": 52.8,
+          "total_ms_max": 61.8,
+          "value_bytes_median": 23080.0,
+          "edges_median": 205.0,
+          "lineage_rows_median": 2.0,
+          "total_ms_each": [
+            54.3,
+            49.5,
+            51.3,
+            55.1,
+            51.2,
+            55.2,
+            47.8,
+            61.8,
+            58.9,
+            48.5
+          ]
+        },
+        "undo": {
+          "n": 7,
+          "worker_ms_median": 65.5,
+          "lineage_ms_median": 3.3,
+          "total_ms_median": 70.0,
+          "total_ms_max": 242.9,
+          "value_bytes_median": 23251,
+          "edges_median": 204,
+          "lineage_rows_median": 2,
+          "total_ms_each": [
+            70.0,
+            66.7,
+            242.9,
+            71.3,
+            59.6,
+            61.2,
+            106.7
+          ]
+        },
+        "late": {
+          "n": 10,
+          "worker_ms_median": 16.299999999999997,
+          "lineage_ms_median": 1.2,
+          "total_ms_median": 17.549999999999997,
+          "total_ms_max": 29.9,
+          "value_bytes_median": 1162.5,
+          "edges_median": 9.5,
+          "lineage_rows_median": 1.0,
+          "total_ms_each": [
+            17.7,
+            16.1,
+            18.5,
+            16.4,
+            17.3,
+            17.2,
+            27.3,
+            29.9,
+            18.6,
+            17.4
+          ]
+        }
+      },
+      "documents": 5293
+    }
+  },
+  "same_documents": true
+}

@@ -78,3 +78,26 @@ def rid(position, name="full", batch=BATCH):
 
 def doc_id(position, name="full"):
     return f"doc:{rid(position, name)}"
+
+
+def big_batch(n, batch="batch-big"):
+    """n synthetic pages: the 17-page pattern of pages() repeated with its own
+    senders and references per cycle (no real data). The recurring terms page
+    keeps one content hash across the whole batch."""
+    out = []
+    base = pages()
+    for i in range(n):
+        cycle, k = divmod(i, len(base))
+        src = base[k]
+        regs = []
+        for r in src["regions"]:
+            r = dict(r)
+            if r.get("sender"):
+                r["sender"] = f"{r['sender']}-{cycle}"
+            if r.get("ref"):
+                r["ref"] = f"{r['ref']}-{cycle}"
+            if r["text_hash"] != TERMS:
+                r["text_hash"] = None
+            regs.append(r)
+        out.append(page(i + 1, *regs, batch=batch))
+    return out

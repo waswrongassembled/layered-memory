@@ -322,3 +322,12 @@
     - No notification: new exposures are visible over MCP and in
       `cycles.jsonl`, nobody is told.
     - Review items still have no MCP tool for the reviewer (#30).
+32. **Document prototype open points (2026-12-12, ADR-0033):**
+    - Corrections across a window boundary are ignored; a late page goes
+      into the last window and cannot be moved into an earlier one. Option:
+      a superseding page observation with the other window.
+    - Whole-batch writes are dominated by input edges (10,000 per version,
+      each through the edge-scope trigger). A claim over many inputs could
+      reference a set of inputs instead of one edge per input.
+    - The safe-cut rule for windows uses local signals only; its quality on
+      real scans is unknown.

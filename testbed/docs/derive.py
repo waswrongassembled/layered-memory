@@ -20,8 +20,15 @@
 The grouping is a pure function of the current pages and corrections, so it
 is recomputed from L0 after every change (loss-free). Document IDs are
 anchored on the first content region in scan order; IDs that survive a
-regrouping (a deleted first page, a split, a merge) come from stable_ids(),
-the overlap rule between two consecutive groupings.
+regrouping (a deleted first page, a split, a merge) come from the overlap
+rule (match_overlap) and live in the append-only lineage table (lineage.py,
+ADR-0033), because they depend on history, not only on the current L0.
+
+Windows (ADR-0033): a large batch can be cut into windows at intake. A page
+then carries "window"; the grouping subject is "<batch>@<window>" and each
+window is grouped on its own. The intake cuts only at safe boundaries
+(safe_cut), so no document spans two windows unless a human correction
+crosses a boundary; such a correction is ignored and reported.
 """
 
 from __future__ import annotations
@@ -38,6 +45,43 @@ from derivers import SCOPE_PUBLIC, Deriver, obs_input, target  # noqa: E402,F401
 RULE = "doc_grouping@1"
 THRESHOLD = 0.8  # minimum confidence for "auto"; part of the rule version
 OPS = {"split_before", "join", "move", "hide", "unhide"}
+
+
+def subject_of(payload):
+    """Grouping subject of a page or correction: the batch, or the window."""
+    w = payload.get("window")
+    return f"{payload['batch']}@{w}" if w else payload["batch"]
+
+
+def split_subject(subject):
+    batch, _, window = subject.partition("@")
+    return batch, window
+
+
+def safe_cut(prev_page, page):
+    """May the intake start a new window before page? Only where a document
+    certainly starts: a first page ("1 of m") or a new reference value, and a
+    different layout than the previous page (a letter scanned back to front
+    has the same layout on both pages)."""
+    if prev_page is None:
+        return True
+    r, pr = page["regions"][0], prev_page["regions"][-1]
+    starts = (r.get("page_no") == 1 and r.get("page_total")) or (r.get("ref") and r.get("ref") != pr.get("ref"))
+    return bool(starts) and r.get("layout") != pr.get("layout")
+
+
+def assign_windows(pages, size):
+    """Intake: window label per page, a new window at the first safe cut once
+    the current window has at least `size` pages. Returns the pages with
+    "window" set (copies)."""
+    out, label, count, prev = [], 0, 0, None
+    for p in sorted(pages, key=lambda p: p["position"]):
+        if prev is not None and count >= size and safe_cut(prev, p):
+            label, count = label + 1, 0
+        out.append({**p, "window": f"w{label:04d}"})
+        count += 1
+        prev = p
+    return out
 
 
 def region_id(page_entity, region):
@@ -183,21 +227,43 @@ def compute_grouping(batch, pages, corrections, threshold=THRESHOLD):
                    "hidden": hidden_ids, "ignored_corrections": sorted(ignored)}, inputs)
 
 
-def stable_ids(old_docs, new_docs):
-    """Overlap rule between two consecutive groupings: a new document keeps the
-    ID of the old document it shares the most regions with; when an old
-    document is split, the larger part keeps the ID and the smaller part gets
-    its own anchor ID. -> {new anchor id: {"id": stable id, "from": [old ids]}}"""
-    regions = {d["id"]: set(d["regions"]) for d in old_docs}
-    pairs = sorted(((len(set(n["regions"]) & o), oid, n["id"]) for n in new_docs for oid, o in regions.items()
-                    if set(n["regions"]) & o), key=lambda x: (-x[0], x[1], x[2]))
+def match_overlap(old, new):
+    """Overlap rule between two consecutive groupings. old, new: {id: regions}.
+    A new document keeps the ID of the old document it shares the most regions
+    with; when an old document is split, the larger part keeps the ID. On a
+    tie the pair that shares the first region (the anchor) wins, then the
+    pair where the new document contains the old anchor; IDs only break the
+    remaining ties, so the outcome does not depend on how IDs were minted.
+    Linear in the number of regions (index region -> old id).
+    -> (kept {new id: old id}, overlaps {new id: {old id: shared regions}})"""
+    owner = {r: oid for oid, regs in old.items() for r in regs}
+    overlaps = {}
+    for nid, regs in new.items():
+        c = Counter(owner[r] for r in regs if r in owner)
+        if c:
+            overlaps[nid] = dict(c)
+
+    def rank(pair):
+        n, oid, nid = pair
+        first = old[oid][0]
+        return (-n, first != new[nid][0], first not in new[nid], str(oid), str(nid))
+
+    pairs = sorted(((n, oid, nid) for nid, c in overlaps.items() for oid, n in c.items()), key=rank)
     kept, taken = {}, set()
     for _, oid, nid in pairs:
         if nid not in kept and oid not in taken:
             kept[nid] = oid
             taken.add(oid)
-    return {n["id"]: {"id": kept.get(n["id"], n["id"]),
-                      "from": sorted(oid for oid, o in regions.items() if set(n["regions"]) & o)}
+    return kept, overlaps
+
+
+def stable_ids(old_docs, new_docs):
+    """Overlap rule on two groupings (document lists); an unmatched new
+    document keeps its anchor ID.
+    -> {new anchor id: {"id": stable id, "from": [old ids]}}"""
+    kept, overlaps = match_overlap({d["id"]: d["regions"] for d in old_docs},
+                                   {d["id"]: d["regions"] for d in new_docs})
+    return {n["id"]: {"id": kept.get(n["id"], n["id"]), "from": sorted(overlaps.get(n["id"], {}))}
             for n in new_docs}
 
 
@@ -218,12 +284,14 @@ def _observation(conn, oid):
         return cur.fetchone()
 
 
-def current_of(conn, term, batch):
+def current_of(conn, term, subject):
+    batch, window = split_subject(subject)
     with conn.cursor() as cur:
         cur.execute(f"""select id::text, payload from observations o
                          where term_id = %s and kind <> 'retraction' and payload->>'batch' = %s
+                           and coalesce(payload->>'window', '') = %s
                            and observation_is_current(o.id) and {OWN_SCOPE}
-                         order by coalesce(observed_at, recorded_at), recorded_at, id""", (term, batch))
+                         order by coalesce(observed_at, recorded_at), recorded_at, id""", (term, batch, window))
         return [{"id": i, "payload": p} for i, p in cur.fetchall()]
 
 
@@ -237,7 +305,7 @@ class Grouping(Deriver):
             return []
         _, payload, prev = row
         p = payload or prev or {}
-        return [target("doc.grouping", p["batch"])] if p.get("batch") else []
+        return [target("doc.grouping", subject_of(p))] if p.get("batch") else []
 
     def gather(self, conn, tgt):
         return current_of(conn, "doc.page", tgt.subject), current_of(conn, "doc.correction", tgt.subject)

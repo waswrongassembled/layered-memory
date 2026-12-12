@@ -7,7 +7,7 @@ MEMDERIVE_DB ?= lm_memderive
 POOL_DB ?= lm_pool
 export LM_DATA_DIR ?= $(HOME)/layered-memory-data
 
-.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay deps-fetch deps-version-check deps-db test-deps test-docs hooks
+.PHONY: test test-sql test-py testbed-db testbed-l0 testbed-worker testbed-crash testbed-replay testbed-mcp testbed-faults testbed-m5 testbed-rollout viz test-security test-science security-fetch security-db security-replay security-accept science-fetch science-db science-extract science-replay test-memderive memderive-db memderive-extract memderive-replay memderive-answer memderive-score pool-db pool-replay deps-fetch deps-version-check deps-db test-deps test-docs docs-bench hooks
 
 test: test-sql test-py test-security test-science test-memderive test-deps test-docs
 
@@ -35,6 +35,10 @@ test-memderive:
 # Prototype (ADR-0032): documents from scanned pages, synthetic batch (DB lm_docs_smoke)
 test-docs:
 	$(PY) testbed/docs/smoke.py > /dev/null
+
+# ADR-0033: regrouping cost per change, whole batch vs windows (DB lm_docs_bench, ~2 min, no other load)
+docs-bench:
+	$(PY) testbed/docs/bench.py --pages 10000 --window 200 --changes 10 --out testbed/results/docs-bench.json > /dev/null
 
 # Frische Testbed-Datenbank: Schema + Ontologie, ohne Beispiele
 testbed-db:

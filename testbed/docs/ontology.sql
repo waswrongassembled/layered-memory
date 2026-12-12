@@ -29,3 +29,8 @@ on conflict (id) do nothing;
 create index if not exists observations_doc_batch
     on observations (term_id, (payload->>'batch'))
     where term_id in ('doc.page', 'doc.correction');
+
+-- windows (ADR-0033): one grouping per window of a large batch
+create index if not exists observations_doc_window
+    on observations (term_id, (payload->>'batch'), (payload->>'window'))
+    where term_id in ('doc.page', 'doc.correction');

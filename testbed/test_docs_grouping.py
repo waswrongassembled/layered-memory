@@ -154,3 +154,118 @@ class StableIds(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+ln = _load("docs_lineage", "lineage.py")
+
+
+class Lineage(unittest.TestCase):
+    """Stable IDs over consecutive groupings (ADR-0033)."""
+
+    def ids(self):
+        n = iter(range(1, 1000))
+        return lambda anchor: f"S{next(n)}"
+
+    def test_first_grouping_mints_one_id_per_document(self):
+        r, docs = group()
+        rows, ids = ln.next_lineage({}, r.value["documents"], self.ids())
+        self.assertEqual({x["event"] for x in rows}, {"new"})
+        self.assertEqual(len(rows), len(docs))
+        self.assertEqual(len(set(ids.values())), len(docs))
+
+    def test_unchanged_grouping_writes_nothing(self):
+        r, _ = group()
+        rows, ids = ln.next_lineage({}, r.value["documents"], self.ids())
+        live = {x["stable_id"]: x["regions"] for x in rows}
+        again, ids2 = ln.next_lineage(live, r.value["documents"], self.ids())
+        self.assertEqual(again, [])
+        self.assertEqual(ids, ids2)
+
+    def test_split_then_undo_restores_the_ids(self):
+        r0, docs0 = group()
+        self.assertEqual(docs0[doc_id(10)]["regions"], [rid(10), rid(11), rid(12)])
+        rows, ids0 = ln.next_lineage({}, r0.value["documents"], self.ids())
+        live = {x["stable_id"]: x["regions"] for x in rows}
+        r1, _ = group(corrections=[correction(1, "split_before", rid(12))])
+        rows1, ids1 = ln.next_lineage(live, r1.value["documents"], self.ids())
+        contract = ids0[doc_id(10)]
+        self.assertEqual(ids1[doc_id(10)], contract, "larger part keeps the ID")
+        split = [x for x in rows1 if x["event"] == "split"]
+        self.assertEqual([(x["from_ids"], x["regions"]) for x in split], [([contract], [rid(12)])])
+        part = split[0]["stable_id"]
+        live = {**live, **{x["stable_id"]: x["regions"] for x in rows1}}
+        rows2, ids2 = ln.next_lineage(live, r0.value["documents"], self.ids())  # undo
+        self.assertEqual(ids2, ids0)
+        self.assertIn({"stable_id": part, "event": "merged", "from_ids": [], "into_ids": [contract],
+                       "regions": []}, rows2)
+
+    def test_deleted_first_page_keeps_the_id(self):
+        r0, _ = group()
+        _, ids0 = ln.next_lineage({}, r0.value["documents"], self.ids())
+        live = {ids0[d["id"]]: d["regions"] for d in r0.value["documents"]}
+        r1, _ = group(pages=[p for p in sc.pages() if p["position"] != 1])
+        rows, ids1 = ln.next_lineage(live, r1.value["documents"], self.ids())
+        self.assertEqual(ids1[doc_id(3)], ids0[doc_id(1)])
+        self.assertEqual([x["event"] for x in rows if x["stable_id"] == ids0[doc_id(1)]], ["kept"])
+
+    def test_hidden_document_is_retired(self):
+        r0, _ = group()
+        _, ids0 = ln.next_lineage({}, r0.value["documents"], self.ids())
+        live = {ids0[d["id"]]: d["regions"] for d in r0.value["documents"]}
+        r1, _ = group(corrections=[correction(1, "hide", rid(13))])
+        rows, _ = ln.next_lineage(live, r1.value["documents"], self.ids())
+        self.assertIn({"stable_id": ids0[doc_id(13)], "event": "retired", "from_ids": [], "into_ids": [],
+                       "regions": []}, rows)
+
+
+    def ids_descending(self):
+        n = iter(range(999, 0, -1))
+        return lambda anchor: f"S{next(n):03d}"
+
+    def test_merge_then_undo_does_not_depend_on_id_order(self):
+        self.ids = self.ids_descending
+        self.test_merge_then_undo_revives_the_id()
+
+    def test_merge_then_undo_revives_the_id(self):
+        r0, _ = group()
+        rows, ids0 = ln.next_lineage({}, r0.value["documents"], self.ids())
+        live = {x["stable_id"]: x["regions"] for x in rows}
+        r1, _ = group(corrections=[correction(1, "join", rid(9, "r2"))])
+        rows1, _ = ln.next_lineage(live, r1.value["documents"], self.ids())
+        gone = [x for x in rows1 if x["event"] == "merged"]
+        self.assertEqual([x["stable_id"] for x in gone], [ids0[doc_id(9, "r2")]])
+        dormant = {ids0[doc_id(9, "r2")]: live[ids0[doc_id(9, "r2")]]}
+        live = {k: v for k, v in {**live, **{x["stable_id"]: x["regions"] for x in rows1}}.items()
+                if k not in dormant}
+        rows2, ids2 = ln.next_lineage(live, r0.value["documents"], self.ids(), dormant)
+        self.assertEqual(ids2, ids0)
+        self.assertEqual([x["event"] for x in rows2 if x["stable_id"] == ids0[doc_id(9, "r2")]], ["revived"])
+
+
+class Windows(unittest.TestCase):
+    """Windows at safe boundaries give the same documents as the whole batch."""
+
+    def test_windows_equal_whole_batch(self):
+        pages = sc.big_batch(17 * 12)
+        whole = dv.compute_grouping("batch-big", obs(pages, "p"), [])
+        windowed = dv.assign_windows(pages, 40)
+        labels = sorted({p["window"] for p in windowed})
+        self.assertGreater(len(labels), 3)
+        docs = []
+        for w in labels:
+            part = [p for p in windowed if p["window"] == w]
+            docs += dv.compute_grouping(f"batch-big@{w}", obs(part, f"p{w}"), []).value["documents"]
+        strip = lambda ds: sorted((d["regions"], d["status"], d["issues"]) for d in ds)
+        self.assertEqual(strip(docs), strip(whole.value["documents"]))
+
+    def test_no_cut_inside_a_reversed_letter(self):
+        pages = dv.assign_windows(sc.pages(), 1)
+        w = {p["position"]: p["window"] for p in pages}
+        self.assertEqual(w[16], w[17])
+        self.assertEqual(w[2], w[1])  # the terms page is not a safe cut
+
+    def test_subject(self):
+        self.assertEqual(dv.subject_of({"batch": "b"}), "b")
+        self.assertEqual(dv.subject_of({"batch": "b", "window": "w0001"}), "b@w0001")
+        self.assertEqual(dv.split_subject("b@w0001"), ("b", "w0001"))
+        self.assertEqual(dv.split_subject("b"), ("b", ""))
